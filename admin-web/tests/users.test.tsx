@@ -143,7 +143,7 @@ it('invalid list query does not request API', async () => {
 });
 it.each(['user', 'guest'] as const)('protects users and dashboard against %s', async (actor) => {
   await setup('/users', actor);
-  expect(screen.getByRole('heading', { name: 'Chào mừng trở lại' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Đăng nhập quản trị' })).toBeVisible();
   expect(usersApi.list).not.toHaveBeenCalled();
   expect(usersApi.dashboard).not.toHaveBeenCalled();
 });

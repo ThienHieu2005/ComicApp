@@ -58,16 +58,16 @@ export function ComicPageViewer({
       <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
         <View
           style={{
-            padding: 12,
+            padding: 8,
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 12,
+            gap: 8,
             borderBottomWidth: 1,
             borderBottomColor: theme.border,
           }}
         >
           <View style={{ flex: 1 }}>
-            <Text style={{ color: theme.text, fontSize: 18, fontWeight: '600' }}>
+            <Text style={{ color: theme.text, fontSize: 15, fontWeight: '600' }}>
               Trang {page.pageNumber}
             </Text>
             <Text style={{ color: theme.muted, fontSize: 12 }}>Xem chi tiết ảnh</Text>
@@ -157,11 +157,11 @@ export function ComicPageViewer({
             )
           )}
         </View>
-        <View style={{ padding: 16, borderTopWidth: 1, borderTopColor: theme.border, gap: 12 }}>
+        <View style={{ padding: 8, borderTopWidth: 1, borderTopColor: theme.border, gap: 6 }}>
           <View
             style={{
               flexDirection: 'row',
-              gap: 14,
+              gap: 10,
               alignItems: 'center',
               justifyContent: 'center',
             }}
@@ -175,7 +175,7 @@ export function ComicPageViewer({
             />
             <Text
               accessibilityLiveRegion="polite"
-              style={{ color: theme.text, minWidth: 54, textAlign: 'center', fontSize: 16 }}
+              style={{ color: theme.text, minWidth: 44, textAlign: 'center', fontSize: 13 }}
             >
               {Math.round(appliedZoom * 100)}%
             </Text>
@@ -228,17 +228,17 @@ function ZoomTool({
       disabled={disabled}
       onPress={onPress}
       style={{
-        minWidth: 48,
-        minHeight: 48,
+        minWidth: 44,
+        minHeight: 44,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 14,
+        borderRadius: 12,
         borderWidth: 1,
         borderColor: theme.border,
         opacity: disabled ? 0.35 : 1,
       }}
     >
-      <Icon size={22} color={theme.text} />
+      <Icon size={18} color={theme.text} />
     </Pressable>
   );
 }

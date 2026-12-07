@@ -1,19 +1,21 @@
 import { Tabs } from 'expo-router';
-import { BookMarked, Compass, House, UserRound } from 'lucide-react-native';
+import { BookMarked, Compass, Trophy, UserRound } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '../../lib/theme';
+import { useColors } from '../../lib/theme';
 export default function TabLayout() {
+  const colors = useColors();
+
   const { bottom } = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
+        tabBarActiveTintColor: colors.ink,
         tabBarInactiveTintColor: colors.muted,
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
-          height: 64 + bottom,
+          height: 58 + bottom,
           paddingTop: 7,
           paddingBottom: Math.max(bottom, 8),
         },
@@ -23,23 +25,23 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Home',
+          title: 'Kho sách',
           tabBarAccessibilityLabel: 'Home',
-          tabBarIcon: ({ color, size }) => <House color={color} size={size} />,
+          tabBarIcon: ({ color, size }) => <Compass color={color} size={size} />,
         }}
       />
       <Tabs.Screen
-        name="explore"
+        name="rankings"
         options={{
-          title: 'Explore',
-          tabBarAccessibilityLabel: 'Explore',
-          tabBarIcon: ({ color, size }) => <Compass color={color} size={size} />,
+          title: 'Xếp hạng',
+          tabBarAccessibilityLabel: 'Rankings',
+          tabBarIcon: ({ color, size }) => <Trophy color={color} size={size} />,
         }}
       />
       <Tabs.Screen
         name="library"
         options={{
-          title: 'Library',
+          title: 'Giá sách',
           tabBarAccessibilityLabel: 'Library',
           tabBarIcon: ({ color, size }) => <BookMarked color={color} size={size} />,
         }}
@@ -47,11 +49,12 @@ export default function TabLayout() {
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Profile',
+          title: 'Tài khoản',
           tabBarAccessibilityLabel: 'Profile',
           tabBarIcon: ({ color, size }) => <UserRound color={color} size={size} />,
         }}
       />
+      <Tabs.Screen name="explore" options={{ href: null }} />
     </Tabs>
   );
 }

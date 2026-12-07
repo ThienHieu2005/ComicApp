@@ -52,6 +52,11 @@ export class MemoryChapterStore implements ChapterStore {
           chapter.updatedAt = updatedAt ?? new Date();
           return structuredClone(chapter);
         },
+        remove: async (id) => {
+          const chapter = this.chapters.get(id)!;
+          this.chapters.delete(id);
+          this.stories.stories.get(chapter.storyId)!.chapterCount--;
+        },
         touchStory: async (id) => { this.stories.stories.get(id)!.updatedAt = new Date(); },
       };
       return work(tx);

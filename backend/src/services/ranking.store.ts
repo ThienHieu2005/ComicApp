@@ -23,7 +23,7 @@ export function createPrismaRankingStore(
             where: {
               publishStatus: 'PUBLISHED',
               ...(query.type ? { type: query.type } : {}),
-              ...(query.kind === 'rating' ? { ratings: { some: {} } } : {}),
+              ...(query.kind === 'rating' ? { OR: [{ ratings: { some: {} } }, { comments: { some: { score: { not: null }, status: 'VISIBLE', parentId: null } } }] } : {}),
             },
           });
           // Sort clauses are static SQL fragments, never interpolated client text.
@@ -42,7 +42,13 @@ export function createPrismaRankingStore(
             GROUP BY h.story_id
           ), rating_scores AS (
             SELECT story_id, avg(score) AS average_score, count(*) AS rating_count
-            FROM public.ratings GROUP BY story_id
+            FROM (
+              SELECT story_id, score FROM public.ratings
+              UNION ALL
+              SELECT c.story_id, c.score FROM public.comments c
+              WHERE c.score IS NOT NULL AND c.status='VISIBLE'
+                AND c.parent_id IS NULL
+            ) all_scores GROUP BY story_id
           ), eligible AS (
             SELECT s.id,s.title,s.author_name,s.cover_url,s.type,s.updated_at,
               coalesce(r.read_count,0::bigint) AS read_count,

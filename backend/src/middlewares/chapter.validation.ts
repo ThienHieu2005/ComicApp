@@ -24,6 +24,7 @@ export const chapterPagesSchema = z.strictObject({
   expectedUpdatedAt,
   pages: z.array(pageInputSchema).max(200).refine((pages) => new Set(pages.map((p) => p.pageNumber)).size === pages.length),
 });
+export const chapterDeleteSchema = z.strictObject({ confirm: z.literal(true), expectedUpdatedAt: z.iso.datetime({ offset: true }) });
 export const chapterPublishSchema = z.strictObject({ expectedUpdatedAt });
 const integerQuery = (fallback: number, max: number) => z.string().regex(/^[1-9]\d*$/)
   .transform(Number).refine((n) => Number.isSafeInteger(n) && n <= max).optional().default(fallback);

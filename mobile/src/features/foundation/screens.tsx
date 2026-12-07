@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Link, Redirect, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { ChevronRight, ShieldCheck, UserRound } from 'lucide-react-native';
@@ -6,9 +7,11 @@ import { ScreenContainer } from '../../components/ScreenContainer';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States';
 import { useAuth } from '../../hooks/use-auth';
 import { apiBaseUrl } from '../../lib/config';
-import { colors, radius, typography } from '../../lib/theme';
+import { useColors, radius, typography } from '../../lib/theme';
 
 export function LibraryScreen() {
+  const styles = useStyles();
+
   const auth = useAuth();
   return (
     <ScreenContainer>
@@ -30,13 +33,16 @@ export function LibraryScreen() {
   );
 }
 export function ProfileScreen() {
+  const colors = useColors();
+  const styles = useStyles();
+
   const auth = useAuth();
   return (
     <ScreenContainer>
       <AppHeader title="Hồ sơ" subtitle="KHÔNG GIAN RIÊNG CỦA NGƯỜI ĐỌC" />
       <View style={styles.profile}>
         <View style={styles.avatar}>
-          <UserRound color={colors.primary} size={30} />
+          <UserRound color={colors.primaryForeground} size={30} />
         </View>
         <Text style={styles.sectionTitle}>{auth.user?.displayName ?? 'Chào bạn đọc'}</Text>
         <Text style={styles.body}>
@@ -60,7 +66,7 @@ export function ProfileScreen() {
         </View>
       )}
       <View style={styles.notice}>
-        <ShieldCheck size={22} color={colors.primary} />
+        <ShieldCheck size={22} color={colors.primaryForeground} />
         <Text style={styles.formatTitle}>Phiên riêng tư, trải nghiệm của bạn</Text>
         <Text style={styles.body}>
           Ứng dụng chỉ dành cho việc đọc. Quản lý và xuất bản nội dung được thực hiện ở Admin Web.
@@ -75,6 +81,8 @@ export function ProfileScreen() {
   );
 }
 export function AuthPlaceholder({ register = false }: { register?: boolean }) {
+  const styles = useStyles();
+
   const auth = useAuth();
   return (
     <ScreenContainer>
@@ -101,6 +109,8 @@ export function AuthPlaceholder({ register = false }: { register?: boolean }) {
   );
 }
 export function ContentPlaceholder({ reader = false }: { reader?: boolean }) {
+  const styles = useStyles();
+
   const { id, storyId } = useLocalSearchParams<{ id: string; storyId?: string }>();
   const valid = typeof id === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
   const storyValid =
@@ -128,6 +138,8 @@ export function ContentPlaceholder({ reader = false }: { reader?: boolean }) {
   );
 }
 export function AccountScreen() {
+  const styles = useStyles();
+
   const auth = useAuth();
   if (auth.status === 'restoring') return <LoadingState />;
   if (auth.status !== 'authenticated' || !auth.user || auth.user.status !== 'ACTIVE')
@@ -144,34 +156,46 @@ export function AccountScreen() {
     </ScreenContainer>
   );
 }
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 12, flexWrap: 'wrap' },
-  formatTitle: { fontSize: 14, fontWeight: '700', color: colors.ink },
-  small: { ...typography.small, color: colors.muted },
-  body: { ...typography.body, color: colors.muted },
-  sectionTitle: { ...typography.heading, color: colors.ink },
-  link: {
-    color: colors.primary,
-    paddingVertical: 14,
-    fontWeight: '600',
-    fontSize: 15,
-    minHeight: 48,
-  },
-  notice: { backgroundColor: colors.primarySoft, padding: 24, borderRadius: radius.md, gap: 12 },
-  profile: {
-    padding: 28,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    gap: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  avatar: {
-    width: 64,
-    height: 64,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primarySoft,
-    borderRadius: 24,
-  },
-});
+const useStyles = () => {
+  const colors = useColors();
+  return useMemo(
+    () =>
+      StyleSheet.create({
+        row: { flexDirection: 'row', gap: 12, flexWrap: 'wrap' },
+        formatTitle: { fontSize: 14, fontWeight: '700', color: colors.ink },
+        small: { ...typography.small, color: colors.muted },
+        body: { ...typography.body, color: colors.muted },
+        sectionTitle: { ...typography.heading, color: colors.ink },
+        link: {
+          color: colors.primaryForeground,
+          paddingVertical: 14,
+          fontWeight: '600',
+          fontSize: 15,
+          minHeight: 48,
+        },
+        notice: {
+          backgroundColor: colors.primarySoft,
+          padding: 24,
+          borderRadius: radius.md,
+          gap: 12,
+        },
+        profile: {
+          padding: 28,
+          borderRadius: radius.lg,
+          backgroundColor: colors.surface,
+          gap: 12,
+          borderWidth: 1,
+          borderColor: colors.border,
+        },
+        avatar: {
+          width: 64,
+          height: 64,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: colors.primarySoft,
+          borderRadius: 24,
+        },
+      }),
+    [colors],
+  );
+};

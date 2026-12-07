@@ -1,7 +1,7 @@
 import express, { Router } from 'express';
 import { createChapterController } from '../controllers/chapter.controller';
 import { createAuthenticate, createOptionalAuthenticate, authorizeRole } from '../middlewares/auth.middleware';
-import { chapterCreateSchema, chapterPagesSchema, chapterPublishSchema, chapterUpdateSchema,
+import { chapterDeleteSchema, chapterCreateSchema, chapterPagesSchema, chapterPublishSchema, chapterUpdateSchema,
   validateChapterBody, validateChapterParam, validateChapterQuery } from '../middlewares/chapter.validation';
 import { authService, type AuthService } from '../services/auth.service';
 import { chapterService, type ChapterService } from '../services/chapter.service';
@@ -26,6 +26,7 @@ export function createChapterRouter(service: ChapterService = chapterService, au
   router.patch('/api/admin/chapters/:id', noStore, authenticate, admin, chapterId, chapterJson, validateChapterBody(chapterUpdateSchema), controller.update);
   router.put('/api/admin/chapters/:id/pages', noStore, authenticate, admin, chapterId, chapterJson, validateChapterBody(chapterPagesSchema), controller.pages);
   router.patch('/api/admin/chapters/:id/publish', noStore, authenticate, admin, chapterId, chapterJson, validateChapterBody(chapterPublishSchema, true), controller.publish);
+  router.delete('/api/admin/chapters/:id', noStore, authenticate, admin, chapterId, chapterJson, validateChapterBody(chapterDeleteSchema), controller.remove);
   return router;
 }
 export default createChapterRouter();

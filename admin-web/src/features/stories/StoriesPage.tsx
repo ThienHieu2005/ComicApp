@@ -66,7 +66,7 @@ export function StoriesPage() {
         <div>
           <span className="eyebrow">THƯ VIỆN NỘI DUNG</span>
           <h1>Quản lý truyện</h1>
-          <p>Chăm chút từng câu chuyện, từ bản nháp đến độc giả.</p>
+          <p>Tìm kiếm, biên tập và quản lý xuất bản.</p>
         </div>
         <div className="stories-actions">
           <Link className="stories-button secondary" to="/stories/import-epub">

@@ -8,7 +8,7 @@ import {
   View,
   type ViewToken,
 } from 'react-native';
-import { ChevronLeft, ChevronRight, Maximize2, Check } from 'lucide-react-native';
+import { Maximize2, Check } from 'lucide-react-native';
 import type { ComicPage, Position, SavedProgress } from './api';
 import { comicPosition } from './positions';
 import type { ReaderTheme } from './theme';
@@ -209,14 +209,6 @@ export const ComicContent = memo(function ComicContent({
     zoomOpen.current = true;
     setZoomPage(page);
   }
-  function turn(direction: number) {
-    const index = pages.findIndex((p) => p.pageNumber === currentRef.current) + direction;
-    if (index < 0 || index >= pages.length) return;
-    const page = pages[index];
-    setCurrent(page.pageNumber);
-    currentRef.current = page.pageNumber;
-    onPositionRef.current(comicPosition(chapterId, page.pageNumber, index, pages.length));
-  }
   const data = useMemo(() => pages.slice(base), [pages, base]);
   const viewability = useRef({ itemVisiblePercentThreshold: 1, minimumViewTime: 100 });
   const onViewableItemsChanged = useCallback(
@@ -247,6 +239,7 @@ export const ComicContent = memo(function ComicContent({
       testID="comic-viewport"
       style={{ flex: 1 }}
       onLayout={(e) => {
+        interacted.current = false;
         setWidth(Math.floor(e.nativeEvent.layout.width));
         setHeight(Math.floor(e.nativeEvent.layout.height));
       }}
@@ -332,68 +325,56 @@ export const ComicContent = memo(function ComicContent({
             onLayout={(e) => setPageHeight(Math.floor(e.nativeEvent.layout.height))}
             style={{ flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}
           >
-            <ComicImage
-              key={current}
-              page={pages[currentIndex]}
-              width={width}
-              fitHeight={Math.max(1, pageHeight || height - 200)}
-              theme={theme}
-              onReady={onReady}
-              onZoom={openZoom}
+            <FlatList
+              key={width}
+              testID="comic-paged-list"
+              style={{ width, flex: 1 }}
+              data={pages}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              initialScrollIndex={currentIndex}
+              initialNumToRender={2}
+              maxToRenderPerBatch={2}
+              windowSize={3}
+              keyExtractor={(item) => String(item.pageNumber)}
+              getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+              onScrollBeginDrag={() => {
+                interacted.current = !zoomOpen.current;
+              }}
+              onMomentumScrollEnd={(event) => {
+                if (!interacted.current || zoomOpen.current || modeRef.current !== 'paged') return;
+                interacted.current = false;
+                const index = Math.max(
+                  0,
+                  Math.min(pages.length - 1, Math.round(event.nativeEvent.contentOffset.x / width)),
+                );
+                const page = pages[index];
+                if (page.pageNumber === currentRef.current) return;
+                setCurrent(page.pageNumber);
+                currentRef.current = page.pageNumber;
+                onPositionRef.current(
+                  comicPosition(chapterId, page.pageNumber, index, pages.length),
+                );
+              }}
+              renderItem={({ item }) => (
+                <View style={{ width, flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                  <ComicImage
+                    page={item}
+                    width={width}
+                    fitHeight={Math.max(1, pageHeight || height - 200)}
+                    theme={theme}
+                    onReady={onReady}
+                    onZoom={openZoom}
+                  />
+                </View>
+              )}
             />
           </View>
           <View style={{ padding: 12, gap: 10, borderTopWidth: 1, borderTopColor: theme.border }}>
-            <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Trang trước"
-                accessibilityState={{ disabled: currentIndex === 0 }}
-                disabled={currentIndex === 0}
-                onPress={() => turn(-1)}
-                style={{
-                  flex: 1,
-                  flexDirection: 'row',
-                  gap: 6,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderWidth: 1,
-                  borderColor: theme.border,
-                  backgroundColor: theme.panel,
-                  borderRadius: 14,
-                  minHeight: 48,
-                  opacity: currentIndex === 0 ? 0.4 : 1,
-                }}
-              >
-                <ChevronLeft color={theme.text} size={20} />
-                <Text style={{ color: theme.text }}>Trước</Text>
-              </Pressable>
-              <Text style={{ color: theme.muted, fontSize: 13 }}>
-                {currentIndex + 1} / {pages.length}
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Trang sau"
-                accessibilityState={{ disabled: currentIndex === pages.length - 1 }}
-                disabled={currentIndex === pages.length - 1}
-                onPress={() => turn(1)}
-                style={{
-                  flex: 1,
-                  flexDirection: 'row',
-                  gap: 6,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderWidth: 1,
-                  borderColor: theme.border,
-                  backgroundColor: theme.panel,
-                  borderRadius: 14,
-                  minHeight: 48,
-                  opacity: currentIndex === pages.length - 1 ? 0.4 : 1,
-                }}
-              >
-                <Text style={{ color: theme.text }}>Sau</Text>
-                <ChevronRight color={theme.text} size={20} />
-              </Pressable>
-            </View>
+            <Text style={{ color: theme.muted, fontSize: 12, textAlign: 'center' }}>
+              {currentIndex + 1} / {pages.length} · Vuốt trái hoặc phải để chuyển trang
+            </Text>
             {currentIndex === pages.length - 1 && (
               <Pressable
                 accessibilityRole="button"

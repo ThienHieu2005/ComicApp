@@ -13,7 +13,7 @@ import { v2 as cloudinary, type UploadApiOptions, type UploadResponseCallback } 
 import { cloudinaryStorage } from '../src/config/cloudinary';
 import { createAuthService } from '../src/services/auth.service';
 import { createUploadService } from '../src/services/upload.service';
-import { createUploadRouter } from '../src/routes/upload.routes';
+import { createUploadRouter, createAvatarUploadRouter } from '../src/routes/upload.routes';
 import { errorHandler, notFoundHandler } from '../src/middlewares/error-handler';
 import { receiveUpload } from '../src/middlewares/upload.validation';
 import type { ImageStorage } from '../src/types/upload.types';
@@ -50,7 +50,7 @@ class FakeCloudinary implements ImageStorage {
 
 async function fixture(run: (f: {
   storage: FakeCloudinary; authStore: MemoryAuthStore;
-  send: (endpoint: 'cover' | 'chapter-pages', files: FileSpec[], actor?: 'admin' | 'user' | 'guest', fields?: Record<string, string>) => Promise<{ status: number; body: any }>;
+  send: (endpoint: 'cover' | 'chapter-pages' | 'avatar', files: FileSpec[], actor?: 'admin' | 'user' | 'guest', fields?: Record<string, string>) => Promise<{ status: number; body: any }>;
 }) => Promise<void>, capacity = new UploadCapacity(2), storageOverride?: ImageStorage) {
   const authStore = new MemoryAuthStore(); const auth = createAuthService(authStore);
   const user = await auth.register({ username: 'upload_admin', email: 'admin@example.test', password: 'Test-password-123' });
@@ -63,16 +63,17 @@ async function fixture(run: (f: {
   const storage = new FakeCloudinary();
   const app = express();
   app.use('/api/admin/uploads', createUploadRouter(createUploadService(storageOverride ?? storage), auth, capacity));
+  app.use('/api/uploads', createAvatarUploadRouter(createUploadService(storageOverride ?? storage), auth, capacity));
   app.use(notFoundHandler); app.use(errorHandler);
   const server = app.listen(0, '127.0.0.1');
   try {
     await once(server, 'listening'); const address = server.address(); assert(address && typeof address !== 'string');
-    const send = async (endpoint: 'cover' | 'chapter-pages', files: FileSpec[], actor: 'admin' | 'user' | 'guest' = 'admin', fields: Record<string, string> = {}) => {
+    const send = async (endpoint: 'cover' | 'chapter-pages' | 'avatar', files: FileSpec[], actor: 'admin' | 'user' | 'guest' = 'admin', fields: Record<string, string> = {}) => {
       const form = new FormData();
       for (const file of files) form.append(file.field ?? (endpoint === 'chapter-pages' ? 'files' : 'file'),
         new Blob([new Uint8Array(file.bytes)], { type: file.mime ?? 'image/png' }), file.name ?? 'image.png');
       for (const [key, value] of Object.entries(fields)) form.append(key, value);
-      const response = await fetch(`http://127.0.0.1:${address.port}/api/admin/uploads/${endpoint}`, {
+      const response = await fetch(`http://127.0.0.1:${address.port}/api/${endpoint === 'avatar' ? 'uploads' : 'admin/uploads'}/${endpoint}`, {
         method: 'POST', body: form, headers: actor === 'guest' ? {} : { Authorization: `Bearer ${tokens[actor]}` },
       });
       return { status: response.status, body: await response.json() };
@@ -260,3 +261,19 @@ test('upload output fits existing Stories/Chapters validation and does not creat
     assert.deepEqual(await counts(), before);
   } finally { await disconnectPrisma(); }
 });
+
+
+test('avatar upload accepts ACTIVE USER, denies guest/banned and validates bytes without profile writes', async () => fixture(async ({ send, storage, authStore }) => {
+  const bytes = await png();
+  assert.equal((await send('avatar', [{ bytes }], 'guest')).status, 401);
+  assert.equal((await send('avatar', [{ bytes: Buffer.from('<svg/>') }], 'user')).status, 400);
+  const result = await send('avatar', [{ bytes }], 'user');
+  assert.equal(result.status, 201);
+  assert.match(result.body.data.publicId, /^webnovel\/avatars\//);
+  assert.equal(storage.calls.length, 1);
+  const user = [...authStore.users.values()].find(u => u.role === 'USER')!;
+  assert.equal(user.avatarUrl, null);
+  user.status = 'BANNED';
+  assert.equal((await send('avatar', [{ bytes }], 'user')).status, 401);
+  assert.equal(storage.calls.length, 1);
+}));

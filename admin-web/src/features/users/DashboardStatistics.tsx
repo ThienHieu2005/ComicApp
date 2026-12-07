@@ -62,7 +62,6 @@ export function DashboardStatistics() {
     <section className="dashboard-statistics" aria-label="Thống kê thư viện">
       <div className="section-heading">
         <div>
-          <span className="eyebrow">DỮ LIỆU THỰC TỪ THƯ VIỆN</span>
           <h2>Thống kê tổng quan</h2>
         </div>
         <button

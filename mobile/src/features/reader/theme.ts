@@ -1,24 +1,24 @@
 export const readerThemes = {
   light: {
-    background: '#FAFCFB',
-    text: '#243D37',
-    muted: '#5D756C',
+    background: '#FFFFFF',
+    text: '#222222',
+    muted: '#6B6591',
     panel: '#FFFFFF',
-    border: '#DDE7E2',
+    border: '#E4DFF7',
   },
   sepia: {
-    background: '#F4EBD9',
-    text: '#4B3D2A',
-    muted: '#7B6748',
-    panel: '#FCF5E8',
-    border: '#DBCFB7',
+    background: '#F4ECD8',
+    text: '#3B3226',
+    muted: '#75664E',
+    panel: '#FBF5E8',
+    border: '#E0D4BD',
   },
   dark: {
-    background: '#17231F',
-    text: '#E3EBE5',
-    muted: '#A1B7AA',
-    panel: '#22332B',
-    border: '#3D5145',
+    background: '#15102E',
+    text: '#D8D2F0',
+    muted: '#A89FD6',
+    panel: '#1E1650',
+    border: '#2E2570',
   },
 };
 export type ReaderTheme = typeof readerThemes.light;

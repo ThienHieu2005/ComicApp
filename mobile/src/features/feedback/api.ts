@@ -17,10 +17,16 @@ export const ratingInput = z.strictObject({
   score: z.number().int().min(1).max(5),
   reviewText: text(2000).nullable().optional(),
 });
-export const commentInput = z.strictObject({
-  content: text(3000),
-  parentId: uuid.nullable().optional(),
-});
+export const commentInput = z
+  .strictObject({
+    score: z.number().int().min(1).max(5).optional(),
+    content: text(3000),
+    parentId: uuid.nullable().optional(),
+  })
+  .refine((v) => !!v.parentId || v.score !== undefined, {
+    path: ['score'],
+    message: 'Chọn sao cho bình luận',
+  });
 export const profileInput = z
   .strictObject({
     displayName: z.string().trim().min(1).max(100).optional(),
@@ -43,6 +49,7 @@ const rating = z.object({
   reviewText: z.string().nullable(),
 });
 const comment = z.object({
+  score: z.number().int().min(1).max(5).nullable().optional(),
   ...common,
   parentId: uuid.nullable(),
   content: z.string(),

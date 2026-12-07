@@ -66,7 +66,7 @@ async function setup() {
     const r = await fetch(`http://127.0.0.1:${address.port}${path}`, { method, headers: { ...(tokens[actor] ? { Authorization: `Bearer ${tokens[actor]}` } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
     return { status: r.status, body: await r.json(), cache: r.headers.get('cache-control') };
   };
-  const create = async (content = 'Root comment', parentId?: string) => { const r = await request(`/api/stories/${storyId}/comments`, 'POST', { content, ...(parentId ? { parentId } : {}) }, 'user'); assert.equal(r.status, 201); return r.body.data as { id: string }; };
+  const create = async (content = 'Root comment', parentId?: string) => { const r = await request(`/api/stories/${storyId}/comments`, 'POST', { content, score: 4, ...(parentId ? { parentId } : {}) }, 'user'); assert.equal(r.status, 201); return r.body.data as { id: string }; };
   return { genres, feedback, request, create, authStore, ids, close: () => new Promise<void>((resolve, reject) => { server.close((err) => err ? reject(err) : resolve()); server.closeAllConnections(); }) };
 }
 async function fixture(run: (f: Awaited<ReturnType<typeof setup>>) => Promise<void>) { const f = await setup(); try { await run(f); } finally { await f.close(); } }

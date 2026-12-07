@@ -35,6 +35,10 @@ export function createChapterController(service: ChapterService) {
       const data = await service.replacePages(res.locals.auth.user.id, res.locals.chapterId, pages, res.locals.chapterExpectedUpdatedAt);
       res.json({ success: true, message: 'Chapter pages replaced', data });
     },
+    async remove(_req: Request, res: ChapterResponse) {
+      const data = await service.remove(res.locals.auth.user.id, res.locals.chapterId, res.locals.chapterExpectedUpdatedAt!);
+      res.json({ success: true, message: 'Chapter deleted', data });
+    },
     async publish(_req: Request, res: ChapterResponse) {
       const data = await service.publish(res.locals.auth.user.id, res.locals.chapterId, res.locals.chapterExpectedUpdatedAt);
       res.json({ success: true, message: 'Chapter published', data });

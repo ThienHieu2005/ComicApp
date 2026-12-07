@@ -1,4 +1,4 @@
-export type UploadKind = 'cover' | 'chapter-pages';
+export type UploadKind = 'cover' | 'chapter-pages' | 'avatar';
 export interface UploadFile { path: string; order: number; }
 export interface UploadedImage { secureUrl: string; publicId: string; }
 export interface ImageStorage {
@@ -8,6 +8,7 @@ export interface ImageStorage {
 export interface UploadPolicy { field: string; maxFiles: number; maxFileBytes: number; maxBodyBytes: number; }
 export const MiB = 1024 * 1024;
 export const uploadPolicies: Record<UploadKind, UploadPolicy> = {
+  avatar: { field: 'file', maxFiles: 1, maxFileBytes: 5 * MiB, maxBodyBytes: 5 * MiB + 64 * 1024 },
   cover: { field: 'file', maxFiles: 1, maxFileBytes: 5 * MiB, maxBodyBytes: 5 * MiB + 64 * 1024 },
   'chapter-pages': { field: 'files', maxFiles: 20, maxFileBytes: 10 * MiB, maxBodyBytes: 50 * MiB },
 };

@@ -417,3 +417,34 @@ test('VIP flag defaults to free/10, ADMIN controls it and public reader fails cl
  assert.equal((await request(`/api/admin/chapters/${current.id}`,'PATCH',{isVip:false},'admin')).status,200);assert.equal((await request(`/api/chapters/${current.id}`)).status,200);
  for(const coinPrice of [0,-1,10.1,100001])assert.equal((await request(`/api/admin/chapters/${current.id}`,'PATCH',{isVip:true,coinPrice},'admin')).status,400);
 }));
+
+
+test('DELETE chapter is admin-only, requires explicit confirmation/version and protects stale content', async () => fixture(async ({story,chapter,request,publish}) => {
+ const s=await story(); const c=await chapter(s.id,{chapterNumber:1,title:'Delete me',content:'Text'});
+ const other=await chapter(s.id,{chapterNumber:2,title:'Keep me'});
+ const path=`/api/admin/chapters/${c.id}`;
+ const body={confirm:true,expectedUpdatedAt:c.updatedAt};
+ assert.equal((await request(path,'DELETE',body)).status,401);
+ assert.equal((await request(path,'DELETE',body,'user')).status,403);
+ assert.equal((await request(path,'DELETE',{},'admin')).status,400);
+ assert.equal((await request(path,'DELETE',{...body,confirm:false},'admin')).status,400);
+ assert.equal((await request('/api/admin/chapters/bad','DELETE',body,'admin')).status,400);
+ assert.equal((await request(`/api/admin/chapters/${absent}`,'DELETE',body,'admin')).status,404);
+ const published=await publish(c.id);
+ const stale=await request(path,'DELETE',{...body,expectedUpdatedAt:'2000-01-01T00:00:00Z'},'admin');
+ assert.equal(stale.status,409);assert.equal(stale.body.error.code,'CHAPTER_STALE');
+ assert.equal((await request(path,'DELETE',{...body,expectedUpdatedAt:published.updatedAt},'admin')).status,200);
+ assert.equal((await request(`/api/chapters/${c.id}`)).status,404);
+ assert.equal((await request(`/api/admin/chapters/${other.id}`,'GET',undefined,'admin')).status,200);
+ assert.equal((await request(path,'DELETE',body,'admin')).status,404);
+ assert.equal((await request(`/api/admin/chapters/${other.id}`,'DELETE',{confirm:true,expectedUpdatedAt:other.updatedAt},'admin')).status,200);
+}));
+
+test('ADMIN can delete published COMIC without changing sibling chapters or image storage', async () => fixture(async ({story,chapter,pages,publish,request,store}) => {
+ const s=await story('COMIC');const c=await chapter(s.id);await pages(c.id,[image(1),image(2)]);
+ const current=await publish(c.id);
+ const keep=await chapter(s.id,{chapterNumber:2,title:'Keep'});await pages(keep.id);
+ const before=structuredClone(store.chapters.get(keep.id));
+ assert.equal((await request(`/api/admin/chapters/${c.id}`,'DELETE',{confirm:true,expectedUpdatedAt:current.updatedAt},'admin')).status,200);
+ assert(!store.chapters.has(c.id));assert.deepEqual(store.chapters.get(keep.id),before);
+}));

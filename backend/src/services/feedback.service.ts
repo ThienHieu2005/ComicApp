@@ -30,7 +30,7 @@ export async function feedbackActor(tx: FeedbackTransaction, userId: string, adm
 }
 export function publicComment(value: CommentEntry) {
   const { id, storyId, parentId, content, createdAt, updatedAt, user } = value;
-  return { id, storyId, parentId, content, createdAt, updatedAt, user };
+  return { id, storyId, parentId, content, score: value.score ?? null, createdAt, updatedAt, user };
 }
 export function feedbackPage<T>(result: FeedbackPage<T>, query: FeedbackQuery) {
   return { data: result.data, pagination: { page: query.page, limit: query.limit, total: result.total, totalPages: Math.ceil(result.total / query.limit) } };

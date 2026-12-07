@@ -99,7 +99,7 @@ test('cancel discards entered secrets; Guest cannot open the password form', asy
   open();
   fireEvent.press(screen.getByText('Đổi mật khẩu'));
   fill();
-  fireEvent.press(screen.getByText('Hủy đổi mật khẩu'));
+  fireEvent.press(screen.getByLabelText('Hủy đổi mật khẩu'));
   fireEvent.press(screen.getByText('Đổi mật khẩu'));
   expect(screen.getByLabelText('Mật khẩu hiện tại').props.value).toBe('');
   await act(async () => {

@@ -12,7 +12,7 @@ import Story from '../src/app/story/[id]';
 import Reader from '../src/app/reader/[id]';
 import Account from '../src/app/account';
 import Search from '../src/app/search';
-import Rankings from '../src/app/rankings';
+import Rankings from '../src/app/(tabs)/rankings';
 import { rankingsApi } from '../src/features/rankings/api';
 import History from '../src/app/history';
 import Bookmarks from '../src/app/bookmarks';
@@ -23,6 +23,10 @@ import { authSession } from '../src/services/runtime';
 import { user } from './fixtures';
 import { readerApi } from '../src/features/reader/api';
 import { novelChapter } from './reader-fixtures';
+import { appearanceSettings } from '../src/stores/appearance';
+import { palettes } from '../src/lib/theme';
+import { readerSettings } from '../src/stores/reader-settings';
+import { feedbackApi } from '../src/features/feedback/api';
 
 jest.mock('../src/services/runtime', () => {
   const { createStore } = jest.requireActual('zustand/vanilla');
@@ -58,7 +62,7 @@ const routes = {
   'reader/[id]': Reader,
   account: Account,
   search: Search,
-  rankings: Rankings,
+  '(tabs)/rankings': Rankings,
   history: History,
   bookmarks: Bookmarks,
   'feedback/[id]': Feedback,
@@ -68,6 +72,8 @@ jest.mock('../src/features/rankings/api', () => ({
   rankingsApi: { list: jest.fn() },
 }));
 beforeEach(() => {
+  jest.spyOn(feedbackApi, 'me').mockResolvedValue({ ...user, status: 'ACTIVE' });
+  appearanceSettings.store.setState({ mode: 'dark', notice: null });
   jest.mocked(rankingsApi.list).mockResolvedValue({
     success: true,
     data: [],
@@ -81,21 +87,49 @@ beforeEach(() => {
   jest.mocked(catalogApi.story).mockResolvedValue(novel);
   jest.mocked(catalogApi.chapters).mockResolvedValue(result([], 1, 0, 20));
 });
+
+test('Guest can switch light/dark in Profile and the choice follows navigation to Home', async () => {
+  renderRouter(routes, { initialUrl: '/profile' });
+  const light = await screen.findByLabelText('Giao diện sáng');
+  await waitFor(() => expect(light).toBeEnabled());
+  fireEvent.press(light);
+  expect(screen.getByText('Chào bạn đọc')).toHaveStyle({ color: palettes.light.ink });
+  fireEvent.press(screen.getByLabelText('Home'));
+  expect(await screen.findByText('Mới trên giá sách')).toHaveStyle({ color: palettes.light.ink });
+  fireEvent.press(screen.getByLabelText('Profile'));
+  expect(screen.getByLabelText('Giao diện sáng')).toBeChecked();
+  fireEvent.press(screen.getByLabelText('Giao diện tối'));
+  expect(screen.getByText('Chào bạn đọc')).toHaveStyle({ color: palettes.dark.ink });
+  await appearanceSettings.flush();
+});
+
+test('changing appearance preserves the open profile form, auth session and NOVEL preferences', async () => {
+  authSession.store.setState({ status: 'authenticated', user, notice: null });
+  const preferences = { ...readerSettings.store.getState().preferences };
+  renderRouter(routes, { initialUrl: '/profile' });
+  fireEvent.press(await screen.findByText('Chỉnh sửa hồ sơ'));
+  fireEvent.changeText(await screen.findByLabelText('Tên hiển thị'), 'Tên chưa lưu');
+  fireEvent.press(screen.getByLabelText('Giao diện sáng'));
+  expect(screen.getByLabelText('Tên hiển thị')).toHaveDisplayValue('Tên chưa lưu');
+  expect(authSession.store.getState().user).toEqual(user);
+  expect(readerSettings.store.getState().preferences).toEqual(preferences);
+  await appearanceSettings.flush();
+});
 test('initializes the real Router layouts and all four bottom tabs for a Guest', async () => {
   renderRouter(routes, { initialUrl: '/' });
-  expect(await screen.findByText('Câu chuyện tiếp theo của bạn.')).toBeVisible();
-  for (const label of ['Home', 'Explore', 'Library', 'Profile'])
+  expect(await screen.findByText('Mới trên giá sách')).toBeVisible();
+  for (const label of ['Home', 'Rankings', 'Library', 'Profile'])
     expect(screen.getByLabelText(label)).toBeVisible();
   expect((await screen.findAllByText('Chưa có truyện được xuất bản')).length).toBe(3);
 });
 test('Guest can navigate all bottom tabs and browse public content', async () => {
   renderRouter(routes, { initialUrl: '/' });
   fireEvent.press(await screen.findByLabelText('Explore'));
-  await waitFor(() => expect(screen).toHavePathname('/explore'));
+  await waitFor(() => expect(screen).toHavePathname('/'));
   expect(await screen.findByText('Chưa có truyện phù hợp')).toBeVisible();
   fireEvent.press(screen.getByLabelText('Library'));
   await waitFor(() => expect(screen).toHavePathname('/library'));
-  expect(screen.getByText('Giữ lại câu chuyện yêu thích')).toBeVisible();
+  expect(screen.getByText('Truyện bạn lưu, ở đây.')).toBeVisible();
   fireEvent.press(screen.getByLabelText('Profile'));
   await waitFor(() => expect(screen).toHavePathname('/profile'));
   expect(screen.getByText('Chào bạn đọc')).toBeVisible();
@@ -106,7 +140,7 @@ test('login/register show forms and navigation without submitting an account req
   expect(screen.getByLabelText('Mật khẩu')).toBeVisible();
   fireEvent.press(screen.getByText('Chưa có tài khoản? Đăng ký'));
   await waitFor(() => expect(screen).toHavePathname('/register'));
-  expect(screen.getByText('Tạo tài khoản độc giả')).toBeVisible();
+  expect(screen.getByText('Tạo tài khoản')).toBeVisible();
 });
 test('Guest protected deep link redirects to Login without hiding public tabs', async () => {
   renderRouter(routes, { initialUrl: '/account' });
@@ -140,11 +174,22 @@ test('invalid Story deep links show a safe error instead of fetching data', asyn
   expect(await screen.findByText('Liên kết không hợp lệ. ID cần có định dạng UUID.')).toBeVisible();
 });
 
-test('Home ranking shortcut opens the real public Ranking screen and returns with Back', async () => {
+test('Ranking bottom tab opens public rankings and preserves bottom navigation', async () => {
   renderRouter(routes, { initialUrl: '/' });
-  fireEvent.press(await screen.findByLabelText('Bảng xếp hạng truyện'));
+  fireEvent.press(await screen.findByLabelText('Rankings'));
   await waitFor(() => expect(screen).toHavePathname('/rankings'));
   expect(await screen.findByText('Chưa có truyện trong bảng này')).toBeVisible();
-  fireEvent.press(screen.getByRole('button', { name: 'Quay lại' }));
+  fireEvent.press(screen.getByLabelText('Home'));
   await waitFor(() => expect(screen).toHavePathname('/'));
+});
+
+test('legacy Explore link opens the combined catalog with its type filter', async () => {
+  renderRouter(routes, { initialUrl: '/explore?type=COMIC' });
+  expect(await screen.findByText('Chưa có truyện phù hợp')).toBeVisible();
+  expect(screen).toHavePathname('/');
+  expect(screen).toHaveSearchParams({ section: 'all', type: 'COMIC' });
+  expect(screen.getByLabelText('Loại truyện: Truyện tranh').props.accessibilityState).toEqual({
+    selected: true,
+  });
+  expect(screen.getByLabelText('Rankings')).toBeVisible();
 });

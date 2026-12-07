@@ -29,9 +29,10 @@ export class MemoryFeedbackStore implements FeedbackStore {
       ratings: async (storyId, query) => {
         const rows = this.ratingRows.filter((r) => r.storyId === storyId);
         const distribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-        for (const r of rows) distribution[r.score as 1 | 2 | 3 | 4 | 5]++;
+        const scores = [...rows, ...this.commentRows.filter(r => r.storyId === storyId && r.score != null && r.status === 'VISIBLE' && !r.parentId)];
+        for (const r of scores) distribution[r.score as 1 | 2 | 3 | 4 | 5]++;
         const data = this.order(rows, query.sort).map(({ userId: _owner, ...r }) => r);
-        return { ...this.page(data, query), summary: { averageScore: rows.length ? Number((rows.reduce((sum, r) => sum + r.score, 0) / rows.length).toFixed(2)) : null, totalRatings: rows.length, distribution } };
+        return { ...this.page(data, query), summary: { averageScore: scores.length ? Number((scores.reduce((sum, r) => sum + r.score!, 0) / scores.length).toFixed(2)) : null, totalRatings: scores.length, distribution } };
       },
       saveRating: async (userId, storyId, input) => {
         let row = this.ratingRows.find((r) => r.userId === userId && r.storyId === storyId);
@@ -54,7 +55,7 @@ export class MemoryFeedbackStore implements FeedbackStore {
       commentStoryId: async (id) => this.commentRows.find((r) => r.id === id)?.storyId ?? null,
       comment: async (id, storyId) => this.commentRows.find((r) => r.id === id && r.storyId === storyId) ?? null,
       createComment: async (userId, storyId, input) => {
-        const row: CommentEntry = { id: randomUUID(), userId, storyId, content: input.content, parentId: input.parentId ?? null, status: 'VISIBLE', createdAt: new Date(), updatedAt: new Date(), user: this.user(userId) };
+        const row: CommentEntry = { id: randomUUID(), userId, storyId, content: input.content, score: input.score ?? null, parentId: input.parentId ?? null, status: 'VISIBLE', createdAt: new Date(), updatedAt: new Date(), user: this.user(userId) };
         this.commentRows.push(row); return row;
       },
       editComment: async (id, content) => { const row = this.commentRows.find((r) => r.id === id)!; row.content = content; row.updatedAt = new Date(); return row; },

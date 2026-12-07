@@ -89,7 +89,7 @@ async function backToTabs(page) {
   if (page.url().includes('/reader/'))
     await page.getByRole('button', { name: 'Quay lại', exact: true }).click();
   if (page.url().includes('/feedback/'))
-    await page.getByRole('link', { name: '← Về truyện', exact: true }).click();
+    await page.getByRole('button', { name: 'Về truyện', exact: true }).click();
   if (page.url().includes('/story/'))
     await page.getByRole('link', { name: '← Khám phá', exact: true }).click();
 }
@@ -234,7 +234,7 @@ test('UI E2E: NOVEL multiline, chapter navigation, Favorites/History and textOff
   await page.getByRole('button', { name: 'Quay lại', exact: true }).click();
   await backToTabs(page);
   await tab(page, 'Library');
-  await page.getByRole('button', { name: 'Giá sách: Đang đọc', exact: true }).click();
+  await page.getByRole('button', { name: 'Giá sách: Đã đọc', exact: true }).click();
   await page.getByRole('button', { name: 'Tiếp tục đọc', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/reader/${f.novelChapters[0].id}`));
   await expect

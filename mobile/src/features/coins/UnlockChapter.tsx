@@ -5,8 +5,8 @@ import { LockKeyhole } from 'lucide-react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePrivateScope } from '../library/session';
 import { coinsApi } from './api';
-import { Action, ui } from '../stories/ui';
-import { colors, radius } from '../../lib/theme';
+import { Action, useUi } from '../stories/ui';
+import { useColors, radius } from '../../lib/theme';
 import { safeError } from '../../lib/errors';
 import { ErrorState, LoadingState } from '../../components/States';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -19,6 +19,9 @@ export function UnlockChapter({
   storyId: string;
   onOpened: () => void;
 }) {
+  const colors = useColors();
+  const ui = useUi();
+
   const scope = usePrivateScope(),
     cache = useQueryClient(),
     [quote, setQuote] = useState<number | null>(null),
@@ -79,7 +82,7 @@ export function UnlockChapter({
           borderRadius: radius.lg,
         }}
       >
-        <LockKeyhole size={42} color="#a9782f" />
+        <LockKeyhole size={42} color={colors.gold} />
         <Text style={ui.heading}>Chương VIP</Text>
         <Text style={ui.body}>
           Mở khóa một lần, đọc lại bất cứ khi nào chương còn được xuất bản.

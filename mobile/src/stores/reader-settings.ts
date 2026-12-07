@@ -4,13 +4,16 @@ import type { ThemeName } from '../features/reader/theme';
 
 export const READER_SETTINGS_KEY = 'webnovel.reader.novel-settings.v1';
 export type ReaderFont = 'system' | 'serif' | 'mono';
+export type NovelMode = 'scroll' | 'paged';
 export interface NovelSettings {
+  mode: NovelMode;
   fontSize: number;
   lineSpacing: number;
   font: ReaderFont;
   theme: ThemeName;
 }
 export const DEFAULT_NOVEL_SETTINGS: NovelSettings = {
+  mode: 'scroll',
   fontSize: 20,
   lineSpacing: 1.8,
   font: 'system',
@@ -25,6 +28,7 @@ interface State {
 export function normalizeNovelSettings(raw: unknown): NovelSettings {
   const value = raw && typeof raw === 'object' ? (raw as Partial<NovelSettings>) : {};
   return {
+    mode: value.mode === 'paged' ? 'paged' : 'scroll',
     fontSize:
       typeof value.fontSize === 'number' && Number.isFinite(value.fontSize)
         ? Math.min(30, Math.max(14, Math.round(value.fontSize / 2) * 2))

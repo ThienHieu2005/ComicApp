@@ -1,5 +1,6 @@
+import { HttpError } from '../utils/http-error';
 import type { FeedbackQuery, FeedbackStore, RatingInput } from '../types/feedback.types';
-import { feedbackActor, feedbackOperations, feedbackPage, feedbackStory } from './feedback.service';
+import { feedbackOperations, feedbackPage, feedbackStory } from './feedback.service';
 
 export function createRatingService(store?: FeedbackStore) {
   const run = feedbackOperations(store);
@@ -11,19 +12,11 @@ export function createRatingService(store?: FeedbackStore) {
         return { ...feedbackPage(result, query), summary: result.summary };
       });
     },
-    save(userId: string, storyId: string, input: RatingInput) {
-      return run(storyId, 'write', async (tx) => {
-        await feedbackActor(tx, userId); await feedbackStory(tx, storyId, true);
-        return tx.saveRating(userId, storyId, input);
-      });
+    async save(_userId: string, _storyId: string, _input: RatingInput) {
+      throw new HttpError(403, 'USE_RATED_COMMENTS', 'Submit a comment with a score instead');
     },
-    remove(userId: string, storyId: string) {
-      return run(storyId, 'write', async (tx) => {
-        await feedbackActor(tx, userId);
-        // Owner may remove a rating even if its story has since been unpublished.
-        await feedbackStory(tx, storyId, true, false);
-        return { removed: (await tx.deleteRating(userId, storyId)) > 0 };
-      });
+    async remove(_userId: string, _storyId: string) {
+      throw new HttpError(403, 'FEEDBACK_IMMUTABLE', 'Submitted feedback cannot be deleted');
     },
   };
 }

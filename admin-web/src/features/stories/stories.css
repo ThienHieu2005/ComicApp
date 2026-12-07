@@ -14,9 +14,9 @@
   gap: 8px;
   min-height: 42px;
   padding: 10px 16px;
-  border: 1px solid #206d68;
+  border: 1px solid #3b2a8f;
   border-radius: 8px;
-  background: #206d68;
+  background: #3b2a8f;
   color: #fff;
   font: inherit;
   font-size: 13px;
@@ -27,7 +27,7 @@
   transition: background 0.15s;
 }
 .stories-button:hover {
-  background: #185651;
+  background: #1a1245;
 }
 .stories-button.secondary {
   background: #fff;
@@ -48,7 +48,7 @@
 .stories-page textarea:focus-visible,
 .stories-page a:focus-visible,
 .stories-table-scroll:focus-visible {
-  outline: 3px solid #65b6a8;
+  outline: 3px solid #9b86e0;
   outline-offset: 3px;
 }
 .stories-actions {
@@ -176,14 +176,14 @@
   min-width: 0;
 }
 .stories-table-identity a {
-  color: #263c49;
+  color: #000;
   font-size: 13px;
   font-weight: 650;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
 .stories-table-identity a:hover {
-  color: #206d68;
+  color: #3b2a8f;
   text-decoration: underline;
 }
 .stories-table-identity span {
@@ -227,7 +227,7 @@
 }
 .badge-published,
 .badge-completed {
-  color: #247565;
+  color: #3b2a8f;
   background: #e6f3ed;
 }
 .badge-draft {
@@ -262,7 +262,7 @@
   white-space: nowrap;
 }
 .stories-row-actions a {
-  color: #206d68;
+  color: #3b2a8f;
   font-size: 11px;
   text-decoration: none;
   font-weight: 600;
@@ -348,7 +348,7 @@
   align-self: start;
 }
 .stories-back:hover {
-  color: #206d68;
+  color: #3b2a8f;
 }
 .stories-editor {
   display: grid;
@@ -427,12 +427,12 @@
   cursor: pointer;
 }
 .stories-genre-options label:has(input:checked) {
-  color: #206d68;
+  color: #3b2a8f;
   background: #eef8f2;
   border-color: #9fc9b7;
 }
 .stories-genre-options input {
-  accent-color: #206d68;
+  accent-color: #3b2a8f;
 }
 .stories-step {
   color: #b5c4c5;
@@ -485,7 +485,7 @@
   cursor: pointer;
 }
 .stories-file-label:focus-within {
-  outline: 3px solid #65b6a8;
+  outline: 3px solid #9b86e0;
   outline-offset: 3px;
 }
 .stories-form-panel > .stories-field {
@@ -577,6 +577,7 @@
   padding: 4px;
 }
 .stories-detail-title {
+  color: #000;
   overflow-wrap: anywhere;
 }
 .stories-detail-panel {

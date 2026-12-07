@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Image, Text, TextInput, View, StyleSheet, Pressable } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { safeError } from '../../lib/errors';
-import { colors } from '../../lib/theme';
+import { useColors } from '../../lib/theme';
 import { usePrivateScope } from '../library/session';
-import { ui } from '../stories/ui';
+import { useUi } from '../stories/ui';
+import { RatingStars, RATING_GOLD } from './RatingStars';
 export function useFeedbackAction(storyId?: string) {
   const scope = usePrivateScope();
   const client = useQueryClient();
@@ -44,6 +45,47 @@ export function useFeedbackAction(storyId?: string) {
   }
   return { scope, busy, error, setError, run };
 }
+export function FeedbackButton({
+  label,
+  onPress,
+  disabled = false,
+  primary = false,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  primary?: boolean;
+}) {
+  const colors = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        alignSelf: 'flex-start',
+        minHeight: 44,
+        paddingHorizontal: primary ? 18 : 10,
+        paddingVertical: 12,
+        borderRadius: 12,
+        backgroundColor: primary ? colors.primary : 'transparent',
+        opacity: disabled ? 0.45 : pressed ? 0.7 : 1,
+        justifyContent: 'center',
+      })}
+    >
+      <Text
+        style={{
+          fontSize: 13,
+          fontWeight: '600',
+          color: primary ? colors.onPrimary : colors.primaryForeground,
+        }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
 export function Field({
   label,
   value,
@@ -59,6 +101,9 @@ export function Field({
   disabled?: boolean;
   multiline?: boolean;
 }) {
+  const ui = useUi();
+  const styles = useStyles();
+
   return (
     <View style={ui.group}>
       <Text style={ui.caption}>{label}</Text>
@@ -78,9 +123,15 @@ export function Field({
 }
 export function Author({
   user,
+  score,
 }: {
   user: { displayName: string; username: string; avatarUrl: string | null };
+  score?: number;
 }) {
+  const colors = useColors();
+  const ui = useUi();
+  const styles = useStyles();
+
   const [failed, setFailed] = useState(false);
   return (
     <View style={styles.author}>
@@ -92,11 +143,28 @@ export function Author({
           onError={() => setFailed(true)}
         />
       ) : (
-        <View style={[styles.avatar, { backgroundColor: colors.primarySoft }]} />
+        <View
+          style={[
+            styles.avatar,
+            { backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+          ]}
+        >
+          <Text style={{ color: colors.primaryForeground, fontSize: 18, fontWeight: '700' }}>
+            {(user.displayName || user.username).trim().charAt(0).toUpperCase()}
+          </Text>
+        </View>
       )}
       <View style={{ flex: 1 }}>
-        <Text style={ui.body}>{user.displayName}</Text>
-        <Text style={ui.caption}>@{user.username}</Text>
+        <Text style={[ui.body, { fontSize: 14, color: colors.ink, fontWeight: '600' }]}>
+          {user.displayName}
+        </Text>
+        {score === undefined ? (
+          <Text style={ui.caption}>@{user.username}</Text>
+        ) : (
+          <View style={{ marginTop: 4 }}>
+            <RatingStars score={score} size={15} />
+          </View>
+        )}
       </View>
     </View>
   );
@@ -110,6 +178,9 @@ export function Stars({
   onChange: (n: number) => void;
   disabled?: boolean;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
+
   return (
     <View style={styles.stars}>
       {[1, 2, 3, 4, 5].map((n) => (
@@ -122,7 +193,7 @@ export function Stars({
           onPress={() => onChange(n)}
           style={styles.star}
         >
-          <Text style={{ fontSize: 28, color: n <= value ? colors.gold : colors.muted }}>
+          <Text style={{ fontSize: 28, color: n <= value ? RATING_GOLD : colors.muted }}>
             {n <= value ? '★' : '☆'}
           </Text>
         </Pressable>
@@ -130,36 +201,49 @@ export function Stars({
     </View>
   );
 }
-export const feedbackStyles = StyleSheet.create({
-  card: {
-    padding: 16,
-    gap: 12,
-    backgroundColor: colors.surface,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  reply: {
-    marginLeft: 16,
-    borderLeftWidth: 2,
-    borderLeftColor: colors.primarySoft,
-    paddingLeft: 12,
-    gap: 16,
-  },
-});
-const styles = StyleSheet.create({
-  field: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 10,
-    padding: 12,
-    color: colors.ink,
-    backgroundColor: colors.surface,
-    fontSize: 15,
-    lineHeight: 24,
-  },
-  author: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  avatar: { width: 36, height: 36, borderRadius: 18 },
-  star: { minWidth: 44, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  stars: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
-});
+export const useFeedbackStyles = () => {
+  const colors = useColors();
+  return useMemo(
+    () =>
+      StyleSheet.create({
+        card: {
+          padding: 16,
+          gap: 12,
+          backgroundColor: colors.surface,
+          borderRadius: 18,
+          borderWidth: 0,
+        },
+        reply: {
+          marginLeft: 12,
+          borderLeftWidth: 2,
+          borderLeftColor: colors.primarySoft,
+          paddingLeft: 10,
+          gap: 16,
+        },
+      }),
+    [colors],
+  );
+};
+const useStyles = () => {
+  const colors = useColors();
+  return useMemo(
+    () =>
+      StyleSheet.create({
+        field: {
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderRadius: 14,
+          padding: 12,
+          color: colors.ink,
+          backgroundColor: colors.surface,
+          fontSize: 14,
+          lineHeight: 22,
+        },
+        author: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+        avatar: { width: 36, height: 36, borderRadius: 18 },
+        star: { minWidth: 44, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+        stars: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
+      }),
+    [colors],
+  );
+};

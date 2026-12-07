@@ -1,3 +1,4 @@
+import { coinDay } from './coin.service';
 import { getPrismaClient } from '../config/prisma';
 import { Prisma, type PrismaClient } from '../generated/prisma/client';
 import { createReadingAdapter } from './reading.store';
@@ -63,11 +64,11 @@ export function createPrismaBookmarkStore(
               });
               return { data, total };
             },
-            create: (owner, input, chapterUpdatedAt) =>
-              tx.bookmark.create({
-                data: { userId: owner, ...input, chapterUpdatedAt },
-                select,
-              }),
+            create: async (owner, input, chapterUpdatedAt) => {
+              const bookmark = await tx.bookmark.create({ data: { userId: owner, ...input, chapterUpdatedAt }, select });
+              await tx.coinDailyActivity.createMany({ data: [{ userId: owner, day: coinDay(), kind: 'BOOKMARK', targetId: input.chapterId }], skipDuplicates: true });
+              return bookmark;
+            },
             async remove(owner, id) {
               return (
                 await tx.bookmark.deleteMany({ where: { id, userId: owner } })

@@ -49,12 +49,20 @@ export function NovelSettingsPanel({
   }
   return (
     <View style={styles.sections}>
+      <View style={styles.group}>
+        <Text style={[styles.heading, color]}>Chế độ đọc</Text>
+        <View style={styles.choices}>
+          {choice('Cuộn dọc', value.mode === 'scroll', () => onChange({ mode: 'scroll' }))}
+          {choice('Lật trang', value.mode === 'paged', () => onChange({ mode: 'paged' }))}
+        </View>
+      </View>
       <View
         accessibilityLabel="Xem trước kiểu chữ"
         style={[styles.preview, { backgroundColor: theme.background, borderColor: theme.border }]}
       >
-        <Text style={[styles.eyebrow, { color: theme.muted }]}>GÓC ĐỌC CỦA BẠN</Text>
+        <Text style={[styles.eyebrow, { color: theme.muted }]}>XEM TRƯỚC</Text>
         <Text
+          numberOfLines={1}
           style={[
             color,
             {
@@ -64,16 +72,11 @@ export function NovelSettingsPanel({
             },
           ]}
         >
-          {'Một trang sách mở ra,\nmột thế giới đang chờ đón.'}
+          Một trang sách, một thế giới mới.
         </Text>
       </View>
-      <View style={styles.sections}>
-        <View style={styles.row}>
-          <Text style={[styles.heading, color]}>Cỡ chữ</Text>
-          <Text accessibilityLiveRegion="polite" style={{ color: theme.muted }}>
-            {value.fontSize} px
-          </Text>
-        </View>
+      <View style={styles.row}>
+        <Text style={[styles.heading, color]}>Cỡ chữ</Text>
         <View style={styles.sizeControls}>
           <SizeButton
             label="Giảm cỡ chữ"
@@ -82,7 +85,12 @@ export function NovelSettingsPanel({
             onPress={() => onChange({ fontSize: value.fontSize - 2 })}
             decrease
           />
-          <Text style={[color, { fontSize: 26, fontWeight: '600' }]}>{value.fontSize}</Text>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[color, { fontSize: 16, fontWeight: '600', minWidth: 42, textAlign: 'center' }]}
+          >
+            {value.fontSize} px
+          </Text>
           <SizeButton
             label="Tăng cỡ chữ"
             disabled={value.fontSize >= 30}
@@ -143,14 +151,20 @@ export function NovelSettingsPanel({
               <Text
                 style={{
                   color: readerThemes[id].text,
-                  fontSize: 22,
+                  fontSize: 18,
                   fontFamily: readerFontFamily(value.font),
                 }}
               >
                 Aa
               </Text>
-              <Text style={{ color: readerThemes[id].text, fontSize: 13 }}>{label}</Text>
-              {value.theme === id && <Check size={14} color={readerThemes[id].text} />}
+              <Text style={{ color: readerThemes[id].text, fontSize: 11 }}>{label}</Text>
+              {value.theme === id && (
+                <Check
+                  size={12}
+                  color={readerThemes[id].text}
+                  style={{ position: 'absolute', top: 5, right: 5 }}
+                />
+              )}
             </Pressable>
           ))}
         </View>
@@ -204,44 +218,51 @@ function SizeButton({
   );
 }
 const styles = StyleSheet.create({
-  sections: { gap: 20 },
-  group: { gap: 12 },
-  preview: { borderWidth: 1, borderRadius: 20, padding: 20, gap: 12 },
-  eyebrow: { fontSize: 10, fontWeight: '700', letterSpacing: 1.6 },
-  heading: { fontSize: 15, fontWeight: '600' },
+  sections: { gap: 14 },
+  group: { gap: 7 },
+  preview: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 2,
+  },
+  eyebrow: { fontSize: 9, fontWeight: '600', letterSpacing: 1 },
+  heading: { fontSize: 13, fontWeight: '600' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sizeControls: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 20,
+    gap: 10,
   },
   sizeButton: {
-    width: 64,
-    minHeight: 48,
-    borderRadius: 14,
+    width: 44,
+    minHeight: 44,
+    borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choice: {
-    flexGrow: 1,
+    flex: 1,
     flexDirection: 'row',
-    minHeight: 48,
-    borderRadius: 14,
+    minHeight: 44,
+    borderRadius: 10,
     borderWidth: 1,
-    padding: 12,
-    gap: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 9,
+    gap: 4,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  choiceText: { fontSize: 14 },
+  choiceText: { fontSize: 12, flexShrink: 1 },
   swatch: {
     flex: 1,
-    minHeight: 92,
-    borderRadius: 16,
-    padding: 8,
+    minHeight: 60,
+    borderRadius: 12,
+    padding: 6,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,

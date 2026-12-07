@@ -2,15 +2,7 @@ import { useState } from 'react';
 import { Navigate } from 'react-router';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  ArrowRight,
-  Eye,
-  EyeOff,
-  LockKeyhole,
-  LoaderCircle,
-  ShieldCheck,
-  Sparkles,
-} from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, LockKeyhole, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { loginSchema, type LoginInput } from '../types/auth';
 import { useAuth } from '../features/auth/auth-context';
 import { safeError } from '../lib/api/errors';
@@ -43,41 +35,30 @@ export function LoginPage() {
   }
   return (
     <main className="login-page">
-      <section className="login-story" aria-label="WebNovel Admin Studio">
+      <section className="login-story" aria-label="ComicApp Admin Studio">
         <Brand light />
         <div className="login-story-content">
-          <span className="eyebrow light">
-            <span className="tiny-line" /> KHÔNG GIAN QUẢN TRỊ
-          </span>
           <h1>
-            Nơi những câu chuyện
+            Quản lý thư viện.
             <br />
-            được <em>chăm chút.</em>
+            Chăm chút từng trang.
           </h1>
-          <p>
-            Một không gian tập trung để phát triển thư viện
-            <br className="desktop-break" /> và kết nối những câu chuyện với độc giả.
-          </p>
-          <div className="book-art" aria-hidden="true">
-            <div className="art-orbit orbit-one" />
-            <div className="art-orbit orbit-two" />
-            <div className="art-book back-book" />
-            <div className="art-book front-book">
-              <span className="art-star">
-                <Sparkles size={35} strokeWidth={1.2} />
-              </span>
-              <span className="art-book-line" />
-              <span className="art-book-line short" />
-              <span className="art-book-label">A WORLD OF STORIES</span>
-            </div>
-            <div className="art-caption">
-              <span className="live-dot" /> Không gian cho những ý tưởng lớn
-            </div>
+          <p>Truyện, chương và cộng đồng độc giả — trong một nơi.</p>
+          <div className="login-capabilities">
+            <span>
+              01 <strong>Biên tập & xuất bản</strong>
+            </span>
+            <span>
+              02 <strong>Quản lý thư viện</strong>
+            </span>
+            <span>
+              03 <strong>Kiểm duyệt cộng đồng</strong>
+            </span>
           </div>
         </div>
         <footer className="login-story-footer">
-          <span>WEBNOVEL / ADMIN</span>
-          <span>Được xây dựng cho người kể chuyện.</span>
+          <span>COMICAPP / ADMIN</span>
+          <span>ComicApp</span>
         </footer>
       </section>
       <section className="login-form-panel">
@@ -91,8 +72,8 @@ export function LoginPage() {
           <span className="login-icon">
             <LockKeyhole size={25} strokeWidth={1.6} aria-hidden="true" />
           </span>
-          <h2>Chào mừng trở lại</h2>
-          <p className="login-subtitle">Đăng nhập để vào không gian quản trị WebNovel.</p>
+          <h2>Đăng nhập quản trị</h2>
+          <p className="login-subtitle">Đăng nhập để vào không gian quản trị ComicApp.</p>
           {view.notice && !error && <Alert kind="info">{view.notice}</Alert>}
           {error && <Alert>{error}</Alert>}
           <form onSubmit={handleSubmit(submit)} noValidate>
@@ -165,15 +146,7 @@ export function LoginPage() {
               Tải lại trang sẽ cần đăng nhập lại để bảo vệ phiên của bạn.
             </p>
           </div>
-          <div className="login-help">
-            Cần hỗ trợ truy cập?
-            <br />
-            <span>Liên hệ người quản trị hệ thống của bạn.</span>
-          </div>
         </div>
-        <footer className="login-form-footer">
-          WebNovel Admin Studio <span>•</span> Không gian làm việc riêng tư
-        </footer>
       </section>
     </main>
   );

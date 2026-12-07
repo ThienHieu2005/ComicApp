@@ -1,13 +1,14 @@
 import { useCallback, useRef, useState } from 'react';
-import { Link, Redirect, useFocusEffect, useRouter } from 'expo-router';
-import { Text, View } from 'react-native';
+import { Redirect, useFocusEffect, useRouter } from 'expo-router';
+import { Pressable, Text, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ScreenContainer } from '../../components/ScreenContainer';
-import { AppHeader } from '../../components/AppHeader';
-import { StoryCard } from '../../components/StoryCard';
+import { ArrowLeft, Trash2, Play, Clock3 } from 'lucide-react-native';
+import { useColors } from '../../lib/theme';
+import { StoryCover } from '../../components/StoryCover';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States';
-import { Action, ui } from '../stories/ui';
+import { Action } from '../stories/ui';
 import { safeError } from '../../lib/errors';
 import { libraryApi, type History } from './api';
 import { useReadingList } from './queries';
@@ -21,6 +22,8 @@ export default function HistoryScreen() {
   );
 }
 function ActiveHistory() {
+  const colors = useColors();
+
   const query = useReadingList('history');
   const router = useRouter();
   const client = useQueryClient();
@@ -44,20 +47,52 @@ function ActiveHistory() {
   const entries = (query.data?.pages.flatMap((page) => page.data) ?? []) as History[];
   return (
     <ScreenContainer
+      header={
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+          }}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Về tài khoản"
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/profile'))}
+            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <ArrowLeft size={22} color={colors.ink} />
+          </Pressable>
+          <Text
+            accessibilityRole="header"
+            style={{ color: colors.ink, fontSize: 18, fontWeight: '600' }}
+          >
+            Lịch sử đọc
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Xóa lịch sử đọc"
+            disabled={query.isPending || mutation.isPending}
+            onPress={() => setConfirm(true)}
+            style={{
+              width: 44,
+              height: 44,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: mutation.isPending ? 0.35 : 1,
+            }}
+          >
+            <Trash2 size={19} color={colors.muted} />
+          </Pressable>
+        </View>
+      }
       refreshing={query.isRefetching}
       onRefresh={() => {
         void query.refetch();
       }}
     >
-      <Link href="/profile" style={ui.actionText}>
-        ← Hồ sơ
-      </Link>
-      <AppHeader title="Lịch sử đọc" />
-      <Action
-        label="Xóa lịch sử đọc"
-        disabled={query.isPending || mutation.isPending}
-        onPress={() => setConfirm(true)}
-      />
       {query.isPending ? (
         <LoadingState label="Đang tải lịch sử…" />
       ) : query.error ? (
@@ -74,29 +109,129 @@ function ActiveHistory() {
         />
       ) : (
         <>
-          {entries.map((entry) => (
-            <View key={entry.id} style={ui.group}>
-              <StoryCard
-                story={entry.story}
-                onPress={() =>
-                  router.push({ pathname: '/story/[id]', params: { id: entry.storyId } })
-                }
-              />
-              <Text style={ui.body}>
-                Chương {entry.chapter.chapterNumber} · {entry.chapter.title}
-              </Text>
-              <Text style={ui.caption}>{new Date(entry.readAt).toLocaleString('vi-VN')}</Text>
-              <Action
-                label={`Đọc lại chương ${entry.chapter.chapterNumber}`}
-                onPress={() =>
-                  router.push({
-                    pathname: '/reader/[id]',
-                    params: { id: entry.chapterId, storyId: entry.storyId },
-                  })
-                }
-              />
-            </View>
-          ))}
+          {entries.map((entry, index) => {
+            const date = new Date(entry.readAt);
+            const previous = index ? new Date(entries[index - 1].readAt) : null;
+            const newDay = !previous || previous.toDateString() !== date.toDateString();
+            const today = new Date();
+            const yesterday = new Date();
+            yesterday.setDate(today.getDate() - 1);
+            const day =
+              date.toDateString() === today.toDateString()
+                ? 'Hôm nay'
+                : date.toDateString() === yesterday.toDateString()
+                  ? 'Hôm qua'
+                  : date.toLocaleDateString('vi-VN');
+            return (
+              <View key={entry.id} style={{ gap: 12 }}>
+                {newDay && (
+                  <Text
+                    style={{
+                      color: colors.muted,
+                      fontSize: 12,
+                      fontWeight: '600',
+                      marginTop: index ? 8 : 0,
+                    }}
+                  >
+                    {day}
+                  </Text>
+                )}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    gap: 14,
+                    backgroundColor: colors.surface,
+                    borderRadius: 18,
+                    padding: 14,
+                  }}
+                >
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Xem truyện ${entry.story.title}`}
+                    onPress={() =>
+                      router.push({ pathname: '/story/[id]', params: { id: entry.storyId } })
+                    }
+                  >
+                    <StoryCover url={entry.story.coverUrl} title={entry.story.title} width={68} />
+                  </Pressable>
+                  <View style={{ flex: 1, gap: 7, justifyContent: 'space-between' }}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Chi tiết ${entry.story.title}`}
+                      onPress={() =>
+                        router.push({ pathname: '/story/[id]', params: { id: entry.storyId } })
+                      }
+                    >
+                      <Text
+                        numberOfLines={2}
+                        style={{
+                          color: colors.ink,
+                          fontSize: 15,
+                          fontWeight: '600',
+                          lineHeight: 21,
+                        }}
+                      >
+                        {entry.story.title}
+                      </Text>
+                    </Pressable>
+                    <Text
+                      numberOfLines={2}
+                      style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}
+                    >
+                      Chương {entry.chapter.chapterNumber} · {entry.chapter.title}
+                    </Text>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: 8,
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Clock3 size={12} color={colors.muted} />
+                        <Text style={{ color: colors.muted, fontSize: 11 }}>
+                          {date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                        </Text>
+                      </View>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Đọc lại chương ${entry.chapter.chapterNumber}`}
+                        onPress={() =>
+                          router.push({
+                            pathname: '/reader/[id]',
+                            params: { id: entry.chapterId, storyId: entry.storyId },
+                          })
+                        }
+                        style={{
+                          flexDirection: 'row',
+                          gap: 5,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          minHeight: 44,
+                          paddingHorizontal: 12,
+                          borderRadius: 22,
+                          backgroundColor: colors.primarySoft,
+                        }}
+                      >
+                        <Play size={13} color={colors.primaryForeground} />
+                        <Text
+                          style={{
+                            color: colors.primaryForeground,
+                            fontSize: 12,
+                            fontWeight: '600',
+                          }}
+                        >
+                          Đọc lại
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                </View>
+              </View>
+            );
+          })}
         </>
       )}
       {mutation.error && <ErrorState message={safeError(mutation.error).message} />}

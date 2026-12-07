@@ -1,17 +1,20 @@
-import { useCallback, useRef, useState } from 'react';
+import { useMemo, useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { LockKeyhole } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ShieldCheck, Eye, EyeOff } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { authSession } from '../../services/runtime';
 import { safeError } from '../../lib/errors';
-import { colors, radius } from '../../lib/theme';
-import { ErrorState } from '../../components/States';
+import { useColors } from '../../lib/theme';
+import { AccountFormSheet } from './AccountFormSheet';
 import { clearPrivateCache, usePrivateScope } from '../library/session';
-import { Action, ui } from '../stories/ui';
+import { Action } from '../stories/ui';
 import { changePasswordInput, passwordApi } from './change-password';
 
 export function ChangePasswordForm({ onClose }: { onClose: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
+
   const scope = usePrivateScope(),
     client = useQueryClient();
   const [currentPassword, setCurrent] = useState(''),
@@ -65,12 +68,30 @@ export function ChangePasswordForm({ onClose }: { onClose: () => void }) {
     }
   }
   return (
-    <View style={styles.card}>
-      <LockKeyhole size={26} color={colors.primary} />
-      <Text style={ui.heading}>Đổi mật khẩu</Text>
-      <Text style={ui.body}>
-        Mật khẩu mới cần 8–128 ký tự. Sau khi đổi, tất cả thiết bị sẽ cần đăng nhập lại.
-      </Text>
+    <AccountFormSheet
+      title="Đổi mật khẩu"
+      closeLabel="Hủy đổi mật khẩu"
+      busy={busy}
+      onClose={() => {
+        clear();
+        onClose();
+      }}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          gap: 10,
+          alignItems: 'flex-start',
+          padding: 14,
+          borderRadius: 14,
+          backgroundColor: colors.primarySoft,
+        }}
+      >
+        <ShieldCheck size={20} color={colors.primaryForeground} />
+        <Text style={{ flex: 1, color: colors.muted, fontSize: 12, lineHeight: 19 }}>
+          Dùng mật khẩu mới từ 8–128 ký tự. Sau khi đổi, bạn cần đăng nhập lại trên các thiết bị.
+        </Text>
+      </View>
       {(
         [
           ['Mật khẩu hiện tại', currentPassword, setCurrent, false],
@@ -82,6 +103,14 @@ export function ChangePasswordForm({ onClose }: { onClose: () => void }) {
           <Text style={styles.label}>{label}</Text>
           <TextInput
             accessibilityLabel={label}
+            placeholder={
+              label === 'Xác nhận mật khẩu mới'
+                ? 'Nhập lại mật khẩu mới'
+                : isNew
+                  ? 'Nhập mật khẩu mới'
+                  : 'Nhập mật khẩu hiện tại'
+            }
+            placeholderTextColor={colors.muted}
             value={value}
             onChangeText={onChangeText}
             editable={!busy}
@@ -95,12 +124,26 @@ export function ChangePasswordForm({ onClose }: { onClose: () => void }) {
           />
         </View>
       ))}
-      <Action
-        label={show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
         disabled={busy}
         onPress={() => setShow(!show)}
-      />
-      {!!error && <ErrorState message={error} />}
+        style={{ flexDirection: 'row', gap: 8, alignItems: 'center', minHeight: 44 }}
+      >
+        {show ? <EyeOff size={18} color={colors.muted} /> : <Eye size={18} color={colors.muted} />}
+        <Text style={{ color: colors.muted, fontSize: 13 }}>
+          {show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+        </Text>
+      </Pressable>
+      {!!error && (
+        <Text
+          accessibilityRole="alert"
+          style={{ color: colors.danger, fontSize: 13, lineHeight: 20 }}
+        >
+          {error}
+        </Text>
+      )}
       <Action
         primary
         label={busy ? 'Đang đổi mật khẩu…' : 'Lưu mật khẩu mới'}
@@ -109,35 +152,26 @@ export function ChangePasswordForm({ onClose }: { onClose: () => void }) {
           void submit();
         }}
       />
-      <Action
-        label="Hủy đổi mật khẩu"
-        disabled={busy}
-        onPress={() => {
-          clear();
-          onClose();
-        }}
-      />
-    </View>
+    </AccountFormSheet>
   );
 }
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.lg,
-    padding: 20,
-    gap: 16,
-  },
-  label: { color: colors.ink, fontSize: 14, fontWeight: '600' },
-  input: {
-    backgroundColor: colors.background,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 12,
-    minHeight: 52,
-    paddingHorizontal: 14,
-    fontSize: 16,
-    color: colors.ink,
-  },
-});
+const useStyles = () => {
+  const colors = useColors();
+  return useMemo(
+    () =>
+      StyleSheet.create({
+        label: { color: colors.ink, fontSize: 13, fontWeight: '600' },
+        input: {
+          backgroundColor: colors.background,
+          borderColor: colors.border,
+          borderWidth: 1,
+          borderRadius: 12,
+          minHeight: 52,
+          paddingHorizontal: 14,
+          fontSize: 14,
+          color: colors.ink,
+        },
+      }),
+    [colors],
+  );
+};

@@ -85,255 +85,136 @@ beforeEach(() => {
     updatedAt: '2026-10-18T00:00:00Z',
   });
 });
-test('guest sees rating average, distribution, comments and inline replies without private reads', async () => {
+test('guest sees legacy and rated comments but cannot submit', async () => {
   open();
   expect(await screen.findByText('4.00 / 5')).toBeVisible();
-  expect(screen.getByText('4 sao · 1')).toBeVisible();
   expect(await screen.findByText(reply.content)).toBeVisible();
-  expect(screen.queryByText('Gửi đánh giá')).toBeNull();
+  expect(screen.queryByLabelText('Viết bình luận và đánh giá')).toBeNull();
   expect(screen.queryByText('Sửa bình luận')).toBeNull();
-  expect(api.ratings.mock.calls.every((args) => args[3] !== 100)).toBe(true);
-  expect(api.me).not.toHaveBeenCalled();
+  expect(screen.queryByText('Xóa đánh giá của tôi')).toBeNull();
 });
-test('guest action redirects to Login with exact validated return route', async () => {
+test('guest goes to login without making a write request', async () => {
   open();
-  fireEvent.press(await screen.findByText('Đăng nhập để đánh giá'));
+  fireEvent.press(await screen.findByLabelText('Đăng nhập để đánh giá'));
   await waitFor(() => expect(screen).toHavePathname('/login'));
-  expect(screen).toHaveSearchParams({ next: `/feedback/${novel.id}` });
-  expect(api.saveRating).not.toHaveBeenCalled();
+  expect(api.createComment).not.toHaveBeenCalled();
 });
 test('invalid story UUID never fetches feedback', () => {
   open('/feedback/invalid');
   expect(screen.getByText('Liên kết truyện không hợp lệ.')).toBeVisible();
-  expect(api.ratings).not.toHaveBeenCalled();
   expect(api.comments).not.toHaveBeenCalled();
 });
-test('rating pagination retrieves second page instead of replacing page one', async () => {
-  api.ratings.mockImplementation(async (_id, page) =>
-    ratingPage(
-      [
-        {
-          ...rating,
-          id: page === 2 ? reply.id : rating.id,
-          reviewText: page === 2 ? 'Trang hai' : 'Trang một',
-        },
-      ],
-      page,
-      21,
-    ),
-  );
+function openComposer() {
+  authSession.store.setState({ status: 'authenticated', user, notice: null });
   open();
-  fireEvent.press(await screen.findByText('Tải thêm đánh giá'));
-  expect(await screen.findByText('Trang hai')).toBeVisible();
-  expect(screen.getByText('Trang một')).toBeVisible();
+  fireEvent.press(screen.getByLabelText('Viết bình luận và đánh giá'));
+}
+test('single sheet requires both stars and content before submitting', () => {
+  openComposer();
+  fireEvent.changeText(screen.getByLabelText('Nội dung bình luận'), 'Nội dung');
+  fireEvent.press(screen.getByLabelText('Gửi bình luận'));
+  expect(api.createComment).not.toHaveBeenCalled();
+  expect(
+    screen.getByText('Chọn từ 1–5 sao và nhập bình luận từ 1–3.000 ký tự hợp lệ.'),
+  ).toBeVisible();
 });
-test('rating form stays closed until all pages establish absence; later own rating is prefilled', async () => {
-  login();
-  const pending = deferred<ReturnType<typeof ratingPage>>();
-  api.ratings.mockImplementation(async (_id, page, _signal, limit) =>
-    limit !== 100 ? ratingPage([]) : page === 1 ? ratingPage([], 1, 101, 100) : pending.promise,
-  );
-  open();
-  await waitFor(() =>
-    expect(api.ratings).toHaveBeenCalledWith(novel.id, 2, expect.anything(), 100),
-  );
-  expect(screen.queryByText('Gửi đánh giá')).toBeNull();
-  await act(async () => pending.resolve(ratingPage([rating], 2, 101, 100)));
-  expect(await screen.findByText('Cập nhật đánh giá')).toBeVisible();
-  expect(screen.getByLabelText('Nhận xét (không bắt buộc)').props.value).toBe(rating.reviewText);
-  expect(api.saveRating).not.toHaveBeenCalled();
-});
-test('failed own-rating lookup never enables a potentially destructive overwrite', async () => {
-  login();
-  api.ratings.mockImplementation(async (_id, _page, _signal, limit) => {
-    if (limit === 100) throw new ApiError(0, 'Mất mạng');
-    return ratingPage([]);
-  });
-  open();
-  expect(await screen.findByText(/Chưa xác định được đánh giá/)).toBeVisible();
-  expect(screen.queryByText('Gửi đánh giá')).toBeNull();
-});
-test('new rating validates stars and sends once without identity fields', async () => {
-  login();
-  const pending = deferred<typeof rating>();
-  api.saveRating.mockReturnValue(pending.promise);
-  open();
-  fireEvent.press(await screen.findByText('Gửi đánh giá'));
-  expect(api.saveRating).not.toHaveBeenCalled();
+test('rated comment submits score/content in one request and closes sheet', async () => {
+  openComposer();
   fireEvent.press(screen.getByLabelText('5 sao'));
-  fireEvent.changeText(screen.getByLabelText('Nhận xét (không bắt buộc)'), ' Rất hay ');
-  fireEvent.press(screen.getByText('Gửi đánh giá'));
-  fireEvent.press(screen.getByText('Gửi đánh giá'));
-  await waitFor(() => expect(api.saveRating).toHaveBeenCalledTimes(1));
-  expect(api.saveRating).toHaveBeenCalledWith(
-    novel.id,
-    { score: 5, reviewText: 'Rất hay' },
-    expect.anything(),
-  );
-  await act(async () => pending.resolve(rating));
-});
-test('updates an existing rating and invalidates aggregate/list queries', async () => {
-  login();
-  api.ratings.mockResolvedValue(ratingPage());
-  const client = open();
-  const invalidate = jest.spyOn(client, 'invalidateQueries');
-  fireEvent.press(await screen.findByText('Cập nhật đánh giá'));
-  await waitFor(() =>
-    expect(api.saveRating).toHaveBeenCalledWith(
-      novel.id,
-      { score: 4, reviewText: rating.reviewText },
-      expect.anything(),
-    ),
-  );
-  await waitFor(() =>
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['public', 'feedback', novel.id] }),
-  );
-});
-test('rating deletion needs explicit confirmation and cancel makes no request', async () => {
-  login();
-  api.ratings.mockResolvedValue(ratingPage());
-  open();
-  fireEvent.press(await screen.findByText('Xóa đánh giá của tôi'));
-  fireEvent.press(screen.getByText('Hủy'));
-  expect(api.removeRating).not.toHaveBeenCalled();
-  fireEvent.press(screen.getByText('Xóa đánh giá của tôi'));
-  fireEvent.press(screen.getByText('Xác nhận'));
-  await waitFor(() => expect(api.removeRating).toHaveBeenCalledTimes(1));
-});
-test('comments paginate while preserving previous root', async () => {
-  api.comments.mockImplementation(async (_id, page) =>
-    feedbackPage(
-      [
-        {
-          ...thread,
-          id: page === 2 ? rating.id : comment.id,
-          content: page === 2 ? 'Bình luận trang hai' : comment.content,
-          replies: [],
-        },
-      ],
-      page,
-      21,
-    ),
-  );
-  open();
-  fireEvent.press(await screen.findByText('Tải thêm bình luận'));
-  expect(await screen.findByText('Bình luận trang hai')).toBeVisible();
-  expect(screen.getByText(comment.content)).toBeVisible();
-});
-test('loads all replies using separate oldest-first pages without nesting another reply action', async () => {
-  api.comments.mockResolvedValue(
-    feedbackPage([
-      {
-        ...thread,
-        replies: [],
-        repliesPagination: { page: 1, limit: 20, total: 21, totalPages: 2 },
-      },
-    ]),
-  );
-  api.replies.mockImplementation(async (_id, _story, page) =>
-    feedbackPage(
-      [
-        {
-          ...reply,
-          id: page === 2 ? rating.id : reply.id,
-          content: page === 2 ? 'Phản hồi trang hai' : reply.content,
-        },
-      ],
-      page,
-      21,
-    ),
-  );
-  login();
-  open();
-  fireEvent.press(await screen.findByText('Xem 21 phản hồi'));
-  fireEvent.press(await screen.findByText('Tải thêm phản hồi'));
-  expect(await screen.findByText('Phản hồi trang hai')).toBeVisible();
-  expect(screen.getAllByText('Trả lời')).toHaveLength(1);
-});
-test('creates a root comment with plain text/newlines and no parentId', async () => {
-  login();
-  open();
-  fireEvent.changeText(screen.getByLabelText('Nội dung bình luận'), ' Dòng một\nDòng hai ');
-  fireEvent.press(screen.getByText('Gửi bình luận'));
+  fireEvent.changeText(screen.getByLabelText('Nội dung bình luận'), 'Dòng một\nDòng hai');
+  fireEvent.press(screen.getByLabelText('Gửi bình luận'));
   await waitFor(() =>
     expect(api.createComment).toHaveBeenCalledWith(
       novel.id,
-      { content: 'Dòng một\nDòng hai' },
+      { score: 5, content: 'Dòng một\nDòng hai' },
       expect.anything(),
     ),
   );
+  await waitFor(() => expect(screen.queryByLabelText('Nội dung bình luận')).toBeNull());
+  expect(api.saveRating).not.toHaveBeenCalled();
 });
-test('replies only target a root and include only root parentId', async () => {
-  login();
-  open();
-  fireEvent.press(await screen.findByText('Trả lời'));
-  fireEvent.changeText(screen.getByLabelText('Nội dung phản hồi'), 'Cảm ơn bạn');
-  fireEvent.press(screen.getByText('Gửi phản hồi'));
-  await waitFor(() =>
-    expect(api.createComment).toHaveBeenCalledWith(
-      novel.id,
-      { content: 'Cảm ơn bạn', parentId: comment.id },
-      expect.anything(),
-    ),
-  );
+test('same user can submit another independent scored comment', async () => {
+  openComposer();
+  fireEvent.press(screen.getByLabelText('2 sao'));
+  fireEvent.changeText(screen.getByLabelText('Nội dung bình luận'), 'Lần một');
+  fireEvent.press(screen.getByLabelText('Gửi bình luận'));
+  await waitFor(() => expect(screen.queryByLabelText('Nội dung bình luận')).toBeNull());
+  fireEvent.press(screen.getByLabelText('Viết bình luận và đánh giá'));
+  fireEvent.press(screen.getByLabelText('4 sao'));
+  fireEvent.changeText(screen.getByLabelText('Nội dung bình luận'), 'Lần hai');
+  fireEvent.press(screen.getByLabelText('Gửi bình luận'));
+  await waitFor(() => expect(api.createComment).toHaveBeenCalledTimes(2));
 });
-test('only matching immutable username gets edit/delete controls; another reader reply has none', async () => {
-  login();
-  open();
-  expect(await screen.findByText('Sửa bình luận')).toBeVisible();
-  expect(screen.getAllByText('Sửa bình luận')).toHaveLength(1);
-  expect(screen.getAllByText('Xóa bình luận')).toHaveLength(1);
-  fireEvent.press(screen.getByText('Sửa bình luận'));
-  fireEvent.changeText(screen.getByLabelText('Nội dung chỉnh sửa'), 'Nội dung mới');
-  fireEvent.press(screen.getByText('Lưu bình luận'));
-  await waitFor(() =>
-    expect(api.editComment).toHaveBeenCalledWith(comment.id, 'Nội dung mới', expect.anything()),
-  );
+test('pending submission ignores duplicate taps', async () => {
+  const pending = deferred<typeof comment>();
+  api.createComment.mockReturnValue(pending.promise);
+  openComposer();
+  fireEvent.press(screen.getByLabelText('4 sao'));
+  fireEvent.changeText(screen.getByLabelText('Nội dung bình luận'), 'One');
+  fireEvent.press(screen.getByLabelText('Gửi bình luận'));
+  fireEvent.press(screen.getByLabelText('Gửi bình luận'));
+  await waitFor(() => expect(api.createComment).toHaveBeenCalledTimes(1));
+  await act(async () => pending.resolve(comment));
 });
-test('deleting own comment is confirmed; HTTP 409 explains replies, including hidden ones', async () => {
-  login();
-  api.removeComment.mockRejectedValue(new ApiError(409, 'conflict'));
-  open();
-  fireEvent.press(await screen.findByText('Xóa bình luận'));
-  expect(api.removeComment).not.toHaveBeenCalled();
-  fireEvent.press(screen.getByText('Xác nhận'));
-  expect(await screen.findByText(/Bình luận có thể có phản hồi/)).toBeVisible();
-  expect(api.removeComment).toHaveBeenCalledTimes(1);
-});
-test('rate limited comment shows wait message and is not retried automatically', async () => {
-  login();
-  api.createComment.mockRejectedValue(
-    new ApiError(429, 'Bạn thao tác quá nhanh. Vui lòng đợi một lúc.'),
-  );
-  open();
-  fireEvent.changeText(screen.getByLabelText('Nội dung bình luận'), 'Bình luận mới');
-  fireEvent.press(screen.getByText('Gửi bình luận'));
-  expect(await screen.findByText(/Bạn thao tác quá nhanh/)).toBeVisible();
-  expect(api.createComment).toHaveBeenCalledTimes(1);
-});
-test('invalid HTML comment never submits', () => {
-  login();
-  open();
-  fireEvent.changeText(screen.getByLabelText('Nội dung bình luận'), '<script>x</script>');
-  fireEvent.press(screen.getByText('Gửi bình luận'));
+test('cancel clears draft and does not send anything', () => {
+  openComposer();
+  fireEvent.changeText(screen.getByLabelText('Nội dung bình luận'), 'Draft');
+  fireEvent.press(screen.getByLabelText('Hủy bình luận'));
+  fireEvent.press(screen.getByLabelText('Viết bình luận và đánh giá'));
+  expect(screen.getByLabelText('Nội dung bình luận').props.value).toBe('');
   expect(api.createComment).not.toHaveBeenCalled();
 });
-test('network error gives retry; session expiry removes all write controls', async () => {
-  api.comments.mockRejectedValueOnce(new ApiError(0, 'Mất kết nối'));
-  login();
+test('owner never sees edit/delete controls for comments or legacy ratings', async () => {
+  authSession.store.setState({ status: 'authenticated', user, notice: null });
   open();
-  expect(await screen.findByText('Mất kết nối')).toBeVisible();
-  fireEvent.press(screen.getByText('Thử lại'));
-  expect(await screen.findByText(comment.content)).toBeVisible();
-  await act(async () => authSession.store.setState({ status: 'guest', user: null, notice: null }));
-  expect(screen.queryByText('Gửi bình luận')).toBeNull();
-  expect(screen.queryByText('Sửa bình luận')).toBeNull();
+  await screen.findByText(comment.content);
+  for (const label of [
+    'Sửa bình luận',
+    'Xóa bình luận',
+    'Cập nhật đánh giá',
+    'Xóa đánh giá của tôi',
+  ])
+    expect(screen.queryByText(label)).toBeNull();
+});
+test('reply hides stars and submits content only to the correct root', async () => {
+  authSession.store.setState({ status: 'authenticated', user, notice: null });
+  open();
+  fireEvent.press((await screen.findAllByLabelText('Trả lời'))[0]);
+  expect(screen.queryByLabelText('3 sao')).toBeNull();
+  fireEvent.changeText(screen.getByLabelText('Nội dung phản hồi'), 'Trả lời');
+  fireEvent.press(screen.getByLabelText('Gửi phản hồi'));
+  await waitFor(() =>
+    expect(api.createComment).toHaveBeenCalledWith(
+      novel.id,
+      { content: 'Trả lời', parentId: comment.id },
+      expect.anything(),
+    ),
+  );
+});
+test('failed request keeps draft and never auto-retries a write', async () => {
+  api.createComment.mockRejectedValue(new ApiError(429, 'Chờ trước khi thử lại.'));
+  openComposer();
+  fireEvent.press(screen.getByLabelText('4 sao'));
+  fireEvent.changeText(screen.getByLabelText('Nội dung bình luận'), 'Draft');
+  fireEvent.press(screen.getByLabelText('Gửi bình luận'));
+  expect(await screen.findByText('Chờ trước khi thử lại.')).toBeVisible();
+  expect(api.createComment).toHaveBeenCalledTimes(1);
+  expect(screen.getByLabelText('Nội dung bình luận').props.value).toBe('Draft');
+});
+test('account change discards the old composer and its draft', async () => {
+  openComposer();
+  fireEvent.changeText(screen.getByLabelText('Nội dung bình luận'), 'Private draft');
+  await act(async () => {
+    authSession.store.setState({ status: 'guest', user: null });
+  });
+  expect(screen.queryByLabelText('Nội dung bình luận')).toBeNull();
+  expect(api.createComment).not.toHaveBeenCalled();
 });
 test('profile displays identity/status and preloads allowed fields via owned GET me', async () => {
   login();
   open('/profile');
   expect(screen.getByText(user.email)).toBeVisible();
-  expect(screen.getByText('Trạng thái · Đang hoạt động')).toBeVisible();
+  expect(screen.getByText('Đang hoạt động')).toBeVisible();
   fireEvent.press(screen.getByText('Chỉnh sửa hồ sơ'));
   const field = await screen.findByLabelText('Tên hiển thị');
   expect(field.props.value).toBe(user.displayName);
@@ -346,19 +227,17 @@ test('profile update sends only allowed fields and updates store plus private ca
   fireEvent.changeText(await screen.findByLabelText('Tên hiển thị'), ' Tên mới ');
   fireEvent.press(screen.getByText('Lưu hồ sơ'));
   await waitFor(() => expect(authSession.store.getState().user?.displayName).toBe('Tên mới'));
-  expect(api.updateProfile).toHaveBeenCalledWith(
-    { displayName: 'Tên mới', avatarUrl: null },
-    expect.anything(),
-  );
+  expect(api.updateProfile).toHaveBeenCalledWith({ displayName: 'Tên mới' }, expect.anything());
   expect(client.getQueryData(['private', user.id, 0, 'profile'])).toMatchObject({
     displayName: 'Tên mới',
   });
 });
-test('profile rejects unsupported avatar protocol before submitting', async () => {
+test('profile hides avatar URL and rejects blank display name before submitting', async () => {
   login();
   open('/profile');
   fireEvent.press(screen.getByText('Chỉnh sửa hồ sơ'));
-  fireEvent.changeText(await screen.findByLabelText('URL ảnh đại diện'), 'file:///private');
+  fireEvent.changeText(await screen.findByLabelText('Tên hiển thị'), '   ');
+  expect(screen.queryByLabelText('URL ảnh đại diện')).toBeNull();
   fireEvent.press(screen.getByText('Lưu hồ sơ'));
   expect(api.updateProfile).not.toHaveBeenCalled();
   expect(screen.getByText(/Tên hiển thị cần 1–100/)).toBeVisible();
@@ -383,17 +262,15 @@ test('late profile response cannot overwrite the next account and receives an ab
   expect(api.updateProfile.mock.calls[0][1]?.aborted).toBe(true);
   expect(screen.queryByText('KHÔNG HIỂN THỊ')).toBeNull();
 });
-test('switching account resets comment drafts and never submits the previous draft', async () => {
+
+test('profile can choose an avatar and return without losing the name draft', async () => {
   login();
-  open();
-  fireEvent.changeText(screen.getByLabelText('Nội dung bình luận'), 'Bản nháp riêng');
-  await act(async () =>
-    authSession.store.setState({
-      status: 'authenticated',
-      user: { ...user, id: reply.id, username: 'other' },
-      notice: null,
-    }),
-  );
-  expect(screen.getByLabelText('Nội dung bình luận').props.value).toBe('');
-  expect(api.createComment).not.toHaveBeenCalled();
+  open('/profile');
+  fireEvent.press(screen.getByText('Chỉnh sửa hồ sơ'));
+  fireEvent.changeText(await screen.findByLabelText('Tên hiển thị'), 'Tên đang sửa');
+  fireEvent.press(screen.getByLabelText('Thay ảnh đại diện'));
+  expect(await screen.findByText('Chọn từ thư viện ảnh')).toBeVisible();
+  fireEvent.press(screen.getByLabelText('Hủy đổi ảnh đại diện'));
+  expect((await screen.findByLabelText('Tên hiển thị')).props.value).toBe('Tên đang sửa');
+  expect(api.updateProfile).not.toHaveBeenCalled();
 });

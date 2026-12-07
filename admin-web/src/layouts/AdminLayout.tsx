@@ -3,13 +3,10 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import {
   BookOpen,
   ChevronRight,
-  FileStack,
   LayoutDashboard,
   LogOut,
   Menu,
   MessageSquare,
-  Settings,
-  ShieldCheck,
   Tags,
   Users,
   X,
@@ -106,7 +103,7 @@ export function AdminLayout() {
         className={`sidebar ${open ? 'sidebar-open' : ''}`}
       >
         <div className="sidebar-brand">
-          <Brand light />
+          <Brand />
           <button
             className="icon-button mobile-close"
             aria-label="Đóng điều hướng"
@@ -118,15 +115,8 @@ export function AdminLayout() {
             <X size={22} />
           </button>
         </div>
-        <div className="workspace-tag">
-          <span className="workspace-square">W</span>
-          <span>
-            Không gian quản trị<small>WebNovel Workspace</small>
-          </span>
-          <ShieldCheck size={16} />
-        </div>
         <nav aria-label="Điều hướng chính">
-          <p className="nav-heading">KHÔNG GIAN LÀM VIỆC</p>
+          <p className="nav-heading">QUẢN LÝ</p>
           <NavLink
             to="/dashboard"
             className={({ isActive }) => `nav-item ${isActive ? 'nav-active' : ''}`}
@@ -154,19 +144,6 @@ export function AdminLayout() {
             <span>Stories</span>
             <ChevronRight className="nav-arrow" size={16} />
           </NavLink>
-          <Link
-            to="/stories"
-            className={`nav-item ${pathname.includes('/chapters') ? 'nav-active' : ''}`}
-            title="Chọn truyện trong Stories để quản lý chương"
-            onClick={() => {
-              setOpen(false);
-              if (open) toggle.current?.focus();
-            }}
-          >
-            <FileStack size={19} />
-            <span>Chapters</span>
-            <span className="soon">Theo truyện</span>
-          </Link>
           {[
             { path: '/users', label: 'Users', icon: Users },
             { path: '/genres', label: 'Genres', icon: Tags },
@@ -186,28 +163,9 @@ export function AdminLayout() {
               <ChevronRight className="nav-arrow" size={16} />
             </NavLink>
           ))}
-          <p className="nav-heading nav-heading-system">HỆ THỐNG</p>
-          <button
-            type="button"
-            className="nav-item nav-disabled"
-            disabled
-            title="Settings: chưa triển khai"
-          >
-            <Settings size={19} />
-            <span>Settings</span>
-            <span className="soon">Sắp có</span>
-          </button>
         </nav>
         <div className="sidebar-bottom">
-          <div className="sidebar-access">
-            <ShieldCheck size={21} />
-            <div>
-              Quyền quản trị<small>Truy cập bằng tài khoản ADMIN</small>
-            </div>
-          </div>
-          <div className="sidebar-version">
-            WebNovel Admin Studio<span>14.4</span>
-          </div>
+          <div className="sidebar-version">ComicApp · Quản trị</div>
         </div>
       </aside>
       <div className="admin-main">
@@ -223,7 +181,7 @@ export function AdminLayout() {
             >
               <Menu size={22} />
             </button>
-            <span>Không gian làm việc</span>
+            <span>Quản trị</span>
             <ChevronRight size={15} />
             <strong>{section}</strong>
           </div>
@@ -251,8 +209,8 @@ export function AdminLayout() {
           <Outlet />
         </main>
         <footer className="workspace-footer">
-          <span>WebNovel Admin Studio</span>
-          <span>Không gian dành cho những câu chuyện.</span>
+          <span>ComicApp Admin Studio</span>
+          <span>ComicApp</span>
         </footer>
       </div>
     </div>

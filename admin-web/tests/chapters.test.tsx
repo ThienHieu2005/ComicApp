@@ -34,6 +34,7 @@ vi.mock('../src/features/chapters/api', () => ({
     list: vi.fn(),
     detail: vi.fn(),
     vip: vi.fn(),
+    remove: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     pages: vi.fn(),
@@ -47,6 +48,9 @@ afterEach(() => {
   routers.splice(0).forEach((router) => router.dispose());
 });
 beforeEach(() => {
+  vi.mocked(chaptersApi.remove)
+    .mockReset()
+    .mockResolvedValue({ id: chapterId, storyId, deleted: true });
   vi.mocked(storiesApi.list).mockReset();
 
   vi.mocked(storiesApi.detail).mockReset().mockResolvedValue(testStory);
@@ -108,12 +112,12 @@ function comic() {
   vi.mocked(chaptersApi.detail).mockResolvedValue(testComic);
   vi.mocked(chaptersApi.create).mockResolvedValue({ ...testComic, pages: [] });
 }
-it('renders DRAFT/PUBLISHED rows and pagination without a Delete action', async () => {
+it('renders DRAFT/PUBLISHED rows and pagination with confirmed Delete actions', async () => {
   await setup();
   expect(await screen.findByRole('link', { name: testChapter.title })).toBeVisible();
   expect(screen.getByRole('link', { name: 'Chương xuất bản' })).toBeVisible();
   expect(screen.getByText('Bản nháp')).toBeVisible();
-  expect(screen.queryByRole('button', { name: /Xóa chương/ })).not.toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: /Xóa chương/ })).toHaveLength(2);
 });
 it('handles loading and then empty data without mock content in the UI', async () => {
   const pending = deferred<ChapterList>();
@@ -373,7 +377,7 @@ it.each([400, 401, 403, 404])('handles HTTP %s with safe errors', async (status)
 });
 it.each(['guest', 'user'] as const)('blocks %s without admin API queries', async (actor) => {
   await setup(`${root}/new`, actor);
-  expect(await screen.findByRole('heading', { name: 'Chào mừng trở lại' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Đăng nhập quản trị' })).toBeVisible();
   expect(chaptersApi.list).not.toHaveBeenCalled();
   expect(chaptersApi.detail).not.toHaveBeenCalled();
 });
@@ -452,4 +456,43 @@ it('VIP invalid price cannot save and stale write requires reload', async () => 
   await user.click(screen.getByRole('button', { name: 'Xác nhận quyền đọc' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('đã thay đổi');
   expect(screen.getByRole('button', { name: 'Tải lại chương để kiểm tra' })).toBeVisible();
+});
+
+it('chapter deletion requires confirmation, cancel is safe and success refreshes the list', async () => {
+  const { user } = await setup();
+  await user.click((await screen.findAllByRole('button', { name: /Xóa chương/ }))[0]!);
+  expect(chaptersApi.remove).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Quay lại' }));
+  expect(chaptersApi.remove).not.toHaveBeenCalled();
+  await user.click(screen.getAllByRole('button', { name: /Xóa chương/ })[0]!);
+  vi.mocked(chaptersApi.list).mockResolvedValue({
+    data: [],
+    pagination: { page: 1, limit: 20, total: 0, totalPages: 0 },
+  });
+  await user.click(screen.getByRole('button', { name: 'Xác nhận xóa chương' }));
+  await waitFor(() =>
+    expect(chaptersApi.remove).toHaveBeenCalledExactlyOnceWith(chapterId, testChapter.updatedAt),
+  );
+  expect(await screen.findByText('Chưa có chương ở trang này')).toBeVisible();
+});
+it('stale deletion displays an error and retains the chapter', async () => {
+  vi.mocked(chaptersApi.remove).mockRejectedValue(new ApiError(409, 'Stale', 'CHAPTER_STALE'));
+  const { user } = await setup();
+  await user.click((await screen.findAllByRole('button', { name: /Xóa chương/ }))[0]!);
+  await user.click(screen.getByRole('button', { name: 'Xác nhận xóa chương' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Chương đã thay đổi');
+  expect(screen.getByRole('link', { name: testChapter.title })).toBeVisible();
+  expect(chaptersApi.remove).toHaveBeenCalledTimes(1);
+});
+
+it('deleting from chapter detail returns to its list and cannot submit twice', async () => {
+  const pending = deferred<{ id: string; storyId: string; deleted: boolean }>();
+  vi.mocked(chaptersApi.remove).mockReturnValue(pending.promise);
+  const { user, router } = await setup(`${root}/${chapterId}`);
+  await user.click(await screen.findByRole('button', { name: /Xóa chương/ }));
+  await user.dblClick(screen.getByRole('button', { name: 'Xác nhận xóa chương' }));
+  expect(chaptersApi.remove).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('button', { name: 'Đang xử lý…' })).toBeDisabled();
+  await act(async () => pending.resolve({ id: chapterId, storyId, deleted: true }));
+  await waitFor(() => expect(router.state.location.pathname).toBe(root));
 });

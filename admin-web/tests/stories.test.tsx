@@ -310,7 +310,7 @@ it.each([401, 403, 409])('handles HTTP %s safely without leaking request data', 
 });
 it('guest cannot render Stories or issue admin queries', async () => {
   await setup('/stories', false);
-  expect(screen.getByRole('heading', { name: 'Chào mừng trở lại' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Đăng nhập quản trị' })).toBeVisible();
   expect(storiesApi.list).not.toHaveBeenCalled();
 });
 it('USER login cannot reach Stories', async () => {
@@ -325,7 +325,7 @@ it('USER login cannot reach Stories', async () => {
       </AppProviders>
     </MemoryRouter>,
   );
-  expect(screen.getByRole('heading', { name: 'Chào mừng trở lại' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Đăng nhập quản trị' })).toBeVisible();
   expect(storiesApi.list).not.toHaveBeenCalled();
 });
 it('invalid UUID does not query detail', async () => {

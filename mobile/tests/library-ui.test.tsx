@@ -77,6 +77,7 @@ function open(url = '/library') {
       _layout: Layout,
       library: Library,
       history: History,
+      explore: () => <Text>Explore destination</Text>,
       login: Login,
       favorite: FavoriteScreen,
       'story/[id]': Destination,
@@ -102,10 +103,10 @@ beforeEach(() => {
 test('Guest Library invites login without calling any private endpoint', async () => {
   authSession.store.setState({ status: 'guest', user: null });
   open();
-  expect(await screen.findByText('Giữ lại câu chuyện yêu thích')).toBeVisible();
+  expect(await screen.findByText('Truyện bạn lưu, ở đây.')).toBeVisible();
   expect(api.favorites).not.toHaveBeenCalled();
   expect(api.progress).not.toHaveBeenCalled();
-  fireEvent.press(screen.getByText('Đăng nhập để mở giá sách'));
+  fireEvent.press(screen.getByText('Đăng nhập'));
   await waitFor(() => expect(screen).toHavePathname('/login'));
   expect(screen).toHaveSearchParams({ next: '/library' });
 });
@@ -140,11 +141,11 @@ test('Favorites show actual metadata, load more and refresh', async () => {
 });
 test('Favorite removal requires confirmation; cancel does not mutate', async () => {
   open();
-  fireEvent.press(await screen.findByText(`Bỏ ${novel.title} khỏi giá sách`));
+  fireEvent.press(await screen.findByLabelText(`Bỏ ${novel.title} khỏi giá sách`));
   expect(api.remove).not.toHaveBeenCalled();
   fireEvent.press(screen.getByText('Hủy'));
   expect(api.remove).not.toHaveBeenCalled();
-  fireEvent.press(screen.getByText(`Bỏ ${novel.title} khỏi giá sách`));
+  fireEvent.press(screen.getByLabelText(`Bỏ ${novel.title} khỏi giá sách`));
   api.favorites.mockResolvedValue(result([]));
   fireEvent.press(screen.getByText('Xác nhận'));
   expect(await screen.findByText('Giá sách chưa có truyện')).toBeVisible();
@@ -196,11 +197,11 @@ test('Guest Favorite opens Login with the Story return path and makes no private
 });
 test('Continue Reading lists progress without writes and checks the latest position before navigating', async () => {
   open();
-  fireEvent.press(screen.getByLabelText('Giá sách: Đang đọc'));
-  expect(await screen.findByText('25% trong chương đã lưu')).toBeVisible();
+  fireEvent.press(screen.getByLabelText('Giá sách: Đã đọc'));
+  expect(await screen.findByText('25%')).toBeVisible();
   expect(readerApi.progress).not.toHaveBeenCalled();
   expect(api.add).not.toHaveBeenCalled();
-  fireEvent.press(screen.getByText('Tiếp tục đọc'));
+  fireEvent.press(screen.getByLabelText('Tiếp tục đọc'));
   await waitFor(() => expect(screen).toHavePathname(`/reader/${chapter.id}`));
   expect(screen).toHaveSearchParams({ id: chapter.id, storyId: novel.id });
   expect(readerApi.progress).toHaveBeenCalledWith(novel.id, expect.anything());
@@ -210,8 +211,8 @@ test('Continue Reading falls back to first published chapter when the saved chap
     .mocked(readerApi.progress)
     .mockResolvedValue({ ...emptyProgress, version: savedProgress.version });
   open();
-  fireEvent.press(screen.getByLabelText('Giá sách: Đang đọc'));
-  fireEvent.press(await screen.findByText('Tiếp tục đọc'));
+  fireEvent.press(screen.getByLabelText('Giá sách: Đã đọc'));
+  fireEvent.press(await screen.findByLabelText('Tiếp tục đọc'));
   await waitFor(() => expect(screen).toHavePathname(`/reader/${chapter.id}`));
   expect(catalogApi.chapters).toHaveBeenCalledWith(novel.id, 1, expect.anything());
 });
@@ -219,8 +220,8 @@ test('Continue Reading reports when no public chapter remains', async () => {
   jest.mocked(readerApi.progress).mockResolvedValue(emptyProgress);
   jest.mocked(catalogApi.chapters).mockResolvedValue(result([], 1, 0, 20));
   open();
-  fireEvent.press(screen.getByLabelText('Giá sách: Đang đọc'));
-  fireEvent.press(await screen.findByText('Tiếp tục đọc'));
+  fireEvent.press(screen.getByLabelText('Giá sách: Đã đọc'));
+  fireEvent.press(await screen.findByLabelText('Tiếp tục đọc'));
   expect(await screen.findByText('Chưa có chương công khai để tiếp tục.')).toBeVisible();
   expect(screen).toHavePathname('/library');
 });
@@ -229,7 +230,7 @@ test('History displays chapter/time and opens the exact historical chapter', asy
   expect(
     await screen.findByText(`Chương ${chapter.chapterNumber} · ${chapter.title}`),
   ).toBeVisible();
-  fireEvent.press(screen.getByText(`Đọc lại chương ${chapter.chapterNumber}`));
+  fireEvent.press(screen.getByLabelText(`Đọc lại chương ${chapter.chapterNumber}`));
   await waitFor(() => expect(screen).toHavePathname(`/reader/${chapter.id}`));
 });
 test('clear History is confirmation-only and never deletes Favorites or Progress', async () => {
@@ -237,10 +238,10 @@ test('clear History is confirmation-only and never deletes Favorites or Progress
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Xóa lịch sử đọc' })).not.toBeDisabled(),
   );
-  fireEvent.press(await screen.findByText('Xóa lịch sử đọc'));
+  fireEvent.press(await screen.findByLabelText('Xóa lịch sử đọc'));
   fireEvent.press(screen.getByText('Hủy'));
   expect(api.clearHistory).not.toHaveBeenCalled();
-  fireEvent.press(screen.getByText('Xóa lịch sử đọc'));
+  fireEvent.press(screen.getByLabelText('Xóa lịch sử đọc'));
   api.history.mockResolvedValue(result([]));
   fireEvent.press(screen.getByText('Xác nhận'));
   expect(await screen.findByText('Chưa có lịch sử đọc')).toBeVisible();
@@ -262,7 +263,7 @@ test('session expiry hides private data immediately', async () => {
     jest.mocked(authSession.generation).mockReturnValue(1);
     authSession.store.setState({ status: 'guest', user: null, notice: 'Phiên đã hết hạn.' });
   });
-  expect(await screen.findByText('Giữ lại câu chuyện yêu thích')).toBeVisible();
+  expect(await screen.findByText('Truyện bạn lưu, ở đây.')).toBeVisible();
   expect(screen.queryByText(novel.title)).toBeNull();
 });
 test('late account-A response is rejected after switching to account B', async () => {
@@ -287,8 +288,25 @@ test('empty visible History still permits confirmed deletion of server history f
   api.history.mockResolvedValue(result([]));
   open('/history');
   await screen.findByText('Chưa có lịch sử đọc');
-  fireEvent.press(screen.getByText('Xóa lịch sử đọc'));
+  fireEvent.press(screen.getByLabelText('Xóa lịch sử đọc'));
   expect(api.clearHistory).not.toHaveBeenCalled();
   fireEvent.press(screen.getByText('Xác nhận'));
   await waitFor(() => expect(api.clearHistory).toHaveBeenCalledTimes(1));
+});
+
+test('Shelf add tile opens Explore without changing favorites', async () => {
+  open();
+  fireEvent.press(await screen.findByLabelText('Thêm truyện'));
+  expect(await screen.findByText('Explore destination')).toBeVisible();
+  expect(api.add).not.toHaveBeenCalled();
+  expect(api.remove).not.toHaveBeenCalled();
+});
+
+test('Guest can explore stories without signing in or calling private APIs', async () => {
+  authSession.store.setState({ status: 'guest', user: null });
+  open();
+  fireEvent.press(await screen.findByText('Khám phá truyện trước'));
+  expect(await screen.findByText('Explore destination')).toBeVisible();
+  expect(api.favorites).not.toHaveBeenCalled();
+  expect(api.progress).not.toHaveBeenCalled();
 });

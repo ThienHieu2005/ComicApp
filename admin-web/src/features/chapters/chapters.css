@@ -165,7 +165,7 @@
   background: #f2f8f4;
 }
 .chapters-page-actions button:focus-visible {
-  outline: 3px solid #65b6a8;
+  outline: 3px solid #9b86e0;
   outline-offset: 2px;
 }
 .chapters-queue {
@@ -235,7 +235,7 @@
 }
 .chapters-progress progress {
   width: 100%;
-  accent-color: #206d68;
+  accent-color: #3b2a8f;
   height: 9px;
 }
 @media (max-width: 700px) {

@@ -40,7 +40,7 @@
 }
 .comment-visible {
   background: #e6f3ed;
-  color: #247565;
+  color: #3b2a8f;
 }
 .comment-hidden {
   background: #f5ebeb;
@@ -50,7 +50,7 @@
   display: inline-block;
   margin: 18px 0 0;
   font-size: 12px;
-  color: #30796d;
+  color: #3b2a8f;
   font-weight: 600;
   text-decoration: none;
   overflow-wrap: anywhere;

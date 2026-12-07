@@ -1,6 +1,7 @@
+import { useMemo } from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
-import { Action, ui } from '../features/stories/ui';
-import { colors, radius } from '../lib/theme';
+import { Action, useUi } from '../features/stories/ui';
+import { useColors, radius } from '../lib/theme';
 export function ConfirmDialog({
   visible,
   title,
@@ -16,6 +17,9 @@ export function ConfirmDialog({
   onConfirm: () => void;
   busy?: boolean;
 }) {
+  const ui = useUi();
+  const styles = useStyles();
+
   return (
     <Modal
       visible={visible}
@@ -51,15 +55,22 @@ export function ConfirmDialog({
     </Modal>
   );
 }
-const styles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: '#00000066', justifyContent: 'center', padding: 24 },
-  panel: {
-    width: '100%',
-    maxWidth: 480,
-    alignSelf: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: 24,
-    gap: 16,
-  },
-});
+const useStyles = () => {
+  const colors = useColors();
+  return useMemo(
+    () =>
+      StyleSheet.create({
+        overlay: { flex: 1, backgroundColor: '#00000066', justifyContent: 'center', padding: 24 },
+        panel: {
+          width: '100%',
+          maxWidth: 480,
+          alignSelf: 'center',
+          backgroundColor: colors.surface,
+          borderRadius: radius.lg,
+          padding: 24,
+          gap: 16,
+        },
+      }),
+    [colors],
+  );
+};

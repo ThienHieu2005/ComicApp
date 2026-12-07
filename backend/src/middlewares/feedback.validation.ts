@@ -9,7 +9,7 @@ const plainText = (max: number) => z.string().trim().min(1).max(max)
   .refine((s) => !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f<>]/.test(s))
   .refine((s) => s.replace(/[\s\p{Cf}]/gu, '').length > 0);
 export const ratingInputSchema = z.strictObject({ score: z.number().int().min(1).max(5), reviewText: plainText(2000).nullable().optional() });
-export const commentInputSchema = z.strictObject({ content: plainText(3000), parentId: uuid.nullable().optional() });
+export const commentInputSchema = z.strictObject({ score: z.number().int().min(1).max(5).optional(), content: plainText(3000), parentId: uuid.nullable().optional() }).refine(v => !!v.parentId || v.score !== undefined, { path: ['score'], message: 'Root comments require a score' });
 export const commentEditSchema = z.strictObject({ content: plainText(3000) });
 export const commentModerateSchema = z.strictObject({ status: z.enum(['VISIBLE', 'HIDDEN']) });
 const integerQuery = (fallback: number, max: number) => z.string().regex(/^[1-9]\d*$/).transform(Number)

@@ -5,7 +5,7 @@ import type { FeedbackQuery, FeedbackStore, FeedbackTransaction } from '../types
 export const THREAD_REPLY_LIMIT = 20;
 const user = { username: true, displayName: true, avatarUrl: true } satisfies Prisma.UserSelect;
 const rating = { id: true, storyId: true, score: true, reviewText: true, createdAt: true, updatedAt: true, user: { select: user } } satisfies Prisma.RatingSelect;
-const comment = { id: true, userId: true, storyId: true, parentId: true, content: true, status: true, createdAt: true, updatedAt: true, user: { select: user } } satisfies Prisma.CommentSelect;
+const comment = { id: true, userId: true, storyId: true, parentId: true, score: true, content: true, status: true, createdAt: true, updatedAt: true, user: { select: user } } satisfies Prisma.CommentSelect;
 const paging = (q: FeedbackQuery) => ({ skip: (q.page - 1) * q.limit, take: q.limit });
 const ordering = (sort: FeedbackQuery['sort']) => [{ createdAt: sort === 'newest' ? 'desc' as const : 'asc' as const }, { id: sort === 'newest' ? 'desc' as const : 'asc' as const }];
 
@@ -19,15 +19,18 @@ function adapter(tx: Prisma.TransactionClient): FeedbackTransaction {
       return tx.story.findUnique({ where: { id }, select: { id: true, publishStatus: true } });
     },
     async ratings(storyId, query) {
-      const groups = await tx.rating.groupBy({ by: ['score'], where: { storyId }, _count: { _all: true } });
+      const legacyGroups = await tx.rating.groupBy({ by: ['score'], where: { storyId }, _count: { _all: true } });
+      const commentGroups = await tx.comment.groupBy({ by: ['score'], where: { storyId, score: { not: null }, status: 'VISIBLE', parentId: null }, _count: { _all: true } });
+      const groups = [...legacyGroups, ...commentGroups.filter((g) => g.score !== null).map((g) => ({ ...g, score: g.score! }))];
+      const legacyTotal = legacyGroups.reduce((sum, g) => sum + g._count._all, 0);
       const distribution: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
       let total = 0; let weighted = 0;
       for (const group of groups) {
-        if (group.score >= 1 && group.score <= 5) distribution[group.score as 1 | 2 | 3 | 4 | 5] = group._count._all;
+        if (group.score >= 1 && group.score <= 5) distribution[group.score as 1 | 2 | 3 | 4 | 5] += group._count._all;
         total += group._count._all; weighted += group.score * group._count._all;
       }
       const data = await tx.rating.findMany({ where: { storyId }, select: rating, ...paging(query), orderBy: ordering(query.sort) });
-      return { data, total, summary: { averageScore: total ? Number((weighted / total).toFixed(2)) : null, totalRatings: total, distribution } };
+      return { data, total: legacyTotal, summary: { averageScore: total ? Number((weighted / total).toFixed(2)) : null, totalRatings: total, distribution } };
     },
     saveRating(userId, storyId, input) {
       return tx.rating.upsert({ where: { userId_storyId: { userId, storyId } },
@@ -53,7 +56,7 @@ function adapter(tx: Prisma.TransactionClient): FeedbackTransaction {
     },
     async commentStoryId(id) { return (await tx.comment.findUnique({ where: { id }, select: { storyId: true } }))?.storyId ?? null; },
     comment(id, storyId) { return tx.comment.findFirst({ where: { id, storyId }, select: comment }); },
-    createComment(userId, storyId, input) { return tx.comment.create({ data: { userId, storyId, content: input.content, parentId: input.parentId ?? null, status: 'VISIBLE' }, select: comment }); },
+    createComment(userId, storyId, input) { return tx.comment.create({ data: { userId, storyId, content: input.content, score: input.score, parentId: input.parentId ?? null, status: 'VISIBLE' }, select: comment }); },
     editComment(id, content) { return tx.comment.update({ where: { id }, data: { content }, select: comment }); },
     replyCount(id) { return tx.comment.count({ where: { parentId: id } }); },
     async deleteComment(id) { await tx.comment.delete({ where: { id } }); },

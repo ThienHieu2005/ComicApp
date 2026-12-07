@@ -12,19 +12,29 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  ChevronLeft,
+  ChevronRight,
+  List,
+  SlidersHorizontal,
+  Bookmark,
+  Eye,
+  EyeOff,
+  X,
+} from 'lucide-react-native';
 import { ErrorState, LoadingState } from '../../components/States';
 import { safeError, ApiError } from '../../lib/errors';
 import { catalogApi, isUuid } from '../stories/api';
 import { nextPage } from '../stories/queries';
 import { readerApi, type Position, type ReaderChapter, type SavedProgress } from './api';
-import { NovelContent } from './NovelContent';
+import { NovelReaderContent } from './NovelReaderContent';
 import { ComicContent } from './ComicContent';
 import { readerThemes, type ReaderTheme, type ThemeName } from './theme';
 import { useReadingSync } from './use-reading-sync';
 import { comicPosition, novelPosition } from './positions';
 import { authSession } from '../../services/runtime';
 import { useStore } from 'zustand';
-import { readerSettings } from '../../stores/reader-settings';
+import { readerSettings, type NovelMode } from '../../stores/reader-settings';
 import { readerFontFamily } from './fonts';
 import { NovelSettingsPanel } from './NovelSettingsPanel';
 import { StatusBar, setStatusBarStyle } from 'expo-status-bar';
@@ -36,6 +46,7 @@ import { bookmarkApi } from '../bookmarks/api';
 import { bookmarkPosition } from '../bookmarks/position';
 
 import { UnlockChapter } from '../coins/UnlockChapter';
+import { useAppThemeMode } from '../../lib/theme';
 function Button({
   label,
   onPress,
@@ -65,9 +76,46 @@ function Button({
         },
       ]}
     >
-      <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20, textAlign: 'center' }}>
+      <Text style={{ color: theme.text, fontSize: 13, lineHeight: 19, textAlign: 'center' }}>
         {label}
       </Text>
+    </Pressable>
+  );
+}
+function Tool({
+  label,
+  caption,
+  Icon,
+  onPress,
+  theme,
+  disabled = false,
+}: {
+  label: string;
+  caption?: string;
+  Icon: typeof ChevronLeft;
+  onPress: () => void;
+  theme: ReaderTheme;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.tool,
+        caption !== undefined && { flex: 1 },
+        { opacity: disabled ? 0.3 : pressed ? 0.55 : 1 },
+      ]}
+    >
+      <Icon size={20} strokeWidth={1.7} color={theme.text} />
+      {caption !== undefined && (
+        <Text numberOfLines={1} style={{ color: theme.muted, fontSize: 10, lineHeight: 14 }}>
+          {caption}
+        </Text>
+      )}
     </Pressable>
   );
 }
@@ -78,6 +126,7 @@ function ReaderBody({
   lineSpacing,
   fontFamily,
   comicMode,
+  novelMode,
   saved,
   onPosition,
 }: {
@@ -87,6 +136,7 @@ function ReaderBody({
   lineSpacing: number;
   fontFamily?: string;
   comicMode: ComicMode;
+  novelMode: NovelMode;
   saved: SavedProgress | null;
   onPosition: (position: Position) => void;
 }) {
@@ -102,7 +152,8 @@ function ReaderBody({
     );
   }, [chapter, initialSaved, onPosition]);
   return chapter.type === 'NOVEL' ? (
-    <NovelContent
+    <NovelReaderContent
+      mode={novelMode}
       chapterId={chapter.id}
       content={chapter.content}
       title={chapter.title}
@@ -191,13 +242,14 @@ function ReaderScreen({
   });
   const bookmarkReady = !bookmarkId || (!!scope.userId && !!bookmark.data && !bookmark.error);
   const isNovel = chapter.data?.type === 'NOVEL';
+  const appThemeMode = useAppThemeMode();
   const themeName = isNovel ? preferences.theme : comicTheme;
   const theme = readerThemes[themeName];
   useFocusEffect(
     useCallback(() => {
       setStatusBarStyle(themeName === 'dark' ? 'light' : 'dark');
-      return () => setStatusBarStyle('dark');
-    }, [themeName]),
+      return () => setStatusBarStyle(appThemeMode === 'dark' ? 'light' : 'dark');
+    }, [themeName, appThemeMode]),
   );
   const list = useInfiniteQuery({
     queryKey: ['public', 'chapters', storyId],
@@ -330,13 +382,14 @@ function ReaderScreen({
     >
       <StatusBar style={themeName === 'dark' ? 'light' : 'dark'} />
       <View style={[styles.top, { borderBottomColor: theme.border }]}>
-        {tools && <Button label="Quay lại" disabled={leaving} onPress={back} theme={theme} />}
+        <Tool label="Quay lại" Icon={ChevronLeft} disabled={leaving} onPress={back} theme={theme} />
         <View style={{ flex: 1 }}>
           <Text numberOfLines={1} style={{ color: theme.muted, fontSize: 12 }}>
-            {chapter.data ? `Chương ${chapter.data.chapterNumber}` : 'WebNovel Reader'}
+            {chapter.data ? `Chương ${chapter.data.chapterNumber}` : 'ComicApp'}
           </Text>
         </View>
-        <Button
+        <Tool
+          Icon={tools ? EyeOff : Eye}
           label={tools ? 'Ẩn công cụ' : 'Hiện công cụ'}
           onPress={() => setTools((value) => !value)}
           theme={theme}
@@ -411,6 +464,7 @@ function ReaderScreen({
               lineSpacing={lineSpacing}
               fontFamily={readerFontFamily(preferences.font)}
               comicMode={comicPreferences.mode}
+              novelMode={preferences.mode}
               theme={theme}
               saved={restoreSaved}
               onPosition={position}
@@ -420,53 +474,67 @@ function ReaderScreen({
       ) : null}
       {tools && (
         <View style={[styles.bottom, { borderTopColor: theme.border }]}>
-          <View style={styles.row}>
-            <Button
+          <View style={styles.toolsRow}>
+            <Tool
+              Icon={ChevronLeft}
+              caption="Trước"
               label="Chương trước"
               disabled={leaving || index <= 0 || !!list.error}
               onPress={() => openChapter(chapters[index - 1].id)}
               theme={theme}
             />
-            <Button label="Danh sách chương" onPress={() => setDirectory(true)} theme={theme} />
-            <Button
+            <Tool
+              Icon={List}
+              caption="Mục lục"
+              label="Danh sách chương"
+              onPress={() => setDirectory(true)}
+              theme={theme}
+            />
+            <Tool
+              Icon={ChevronRight}
+              caption="Sau"
               label="Chương sau"
               disabled={leaving || index < 0 || index + 1 >= chapters.length || !!list.error}
               onPress={() => openChapter(chapters[index + 1].id)}
               theme={theme}
             />
+            <Tool
+              Icon={SlidersHorizontal}
+              caption="Chỉnh đọc"
+              label="Tùy chỉnh đọc"
+              disabled={isNovel ? !hydrated : !comicPreferences.hydrated}
+              onPress={() => setSettings(true)}
+              theme={theme}
+            />
+            <Tool
+              Icon={Bookmark}
+              caption="Dấu trang"
+              label={
+                scope.userId
+                  ? saveBookmark.isPending
+                    ? 'Đang lưu dấu trang…'
+                    : 'Đánh dấu chương'
+                  : 'Đăng nhập để đánh dấu'
+              }
+              disabled={
+                leaving ||
+                !chapter.data ||
+                !bookmarkReady ||
+                (scope.userId ? !syncState.ready || saveBookmark.isPending : false)
+              }
+              onPress={() => {
+                void markChapter();
+              }}
+              theme={theme}
+            />
           </View>
-          <Button
-            label="Tùy chỉnh đọc"
-            disabled={isNovel ? !hydrated : !comicPreferences.hydrated}
-            onPress={() => setSettings(true)}
-            theme={theme}
-          />
-          <Button
-            label={
-              scope.userId
-                ? saveBookmark.isPending
-                  ? 'Đang lưu dấu trang…'
-                  : 'Đánh dấu chương'
-                : 'Đăng nhập để đánh dấu'
-            }
-            disabled={
-              leaving ||
-              !chapter.data ||
-              !bookmarkReady ||
-              (scope.userId ? !syncState.ready || saveBookmark.isPending : false)
-            }
-            onPress={() => {
-              void markChapter();
-            }}
-            theme={theme}
-          />
         </View>
       )}
       <Modal visible={directory} animationType="slide" onRequestClose={() => setDirectory(false)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: theme.background, padding: 20, gap: 16 }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: theme.background, padding: 16, gap: 12 }}>
           <Text
             accessibilityRole="header"
-            style={{ color: theme.text, fontSize: 24, fontWeight: '700' }}
+            style={{ color: theme.text, fontSize: 18, fontWeight: '600' }}
           >
             Các chương đã xuất bản
           </Text>
@@ -477,7 +545,7 @@ function ReaderScreen({
             <FlatList
               data={chapters}
               keyExtractor={(item) => item.id}
-              contentContainerStyle={{ gap: 10 }}
+              contentContainerStyle={{ gap: 6 }}
               renderItem={({ item }) => (
                 <Button
                   label={`Chương ${item.chapterNumber} · ${item.title}${item.isVip ? ` · VIP ${item.coinPrice ?? 10} Coin` : ''}${item.id === chapterId ? ' · Đang đọc' : ''}`}
@@ -522,11 +590,49 @@ function ReaderScreen({
         transparent
       >
         <View style={styles.overlay}>
-          <SafeAreaView style={{ backgroundColor: theme.panel, maxHeight: '90%' }}>
-            <ScrollView contentContainerStyle={{ padding: 24, gap: 20 }}>
-              <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 22 }}>
-                Trải nghiệm đọc
+          <SafeAreaView
+            style={{
+              backgroundColor: theme.panel,
+              maxHeight: '78%',
+              borderTopLeftRadius: 22,
+              borderTopRightRadius: 22,
+              overflow: 'hidden',
+            }}
+          >
+            <View
+              style={{
+                width: 32,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: theme.border,
+                alignSelf: 'center',
+                marginTop: 10,
+              }}
+            />
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingLeft: 18,
+                paddingRight: 6,
+              }}
+            >
+              <Text
+                accessibilityRole="header"
+                style={{ flex: 1, color: theme.text, fontSize: 16, fontWeight: '600' }}
+              >
+                Tùy chỉnh đọc
               </Text>
+              <Tool
+                label="Đóng tùy chỉnh"
+                Icon={X}
+                onPress={() => setSettings(false)}
+                theme={theme}
+              />
+            </View>
+            <ScrollView
+              contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 16, gap: 14 }}
+            >
               {isNovel && (
                 <NovelSettingsPanel
                   value={preferences}
@@ -562,7 +668,6 @@ function ReaderScreen({
                   ))}
                 </View>
               )}
-              <Button label="Đóng tùy chỉnh" onPress={() => setSettings(false)} theme={theme} />
             </ScrollView>
           </SafeAreaView>
         </View>
@@ -572,16 +677,32 @@ function ReaderScreen({
 }
 const styles = StyleSheet.create({
   button: {
-    minHeight: 48,
+    minHeight: 44,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingVertical: 9,
     justifyContent: 'center',
     flexShrink: 1,
   },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderBottomWidth: 1 },
+  tool: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 4,
+  },
+  toolsRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  bottom: { padding: 12, gap: 8, borderTopWidth: 1 },
+  bottom: { paddingHorizontal: 8, paddingVertical: 5, borderTopWidth: StyleSheet.hairlineWidth },
   overlay: { flex: 1, backgroundColor: '#00000055', justifyContent: 'flex-end' },
 });

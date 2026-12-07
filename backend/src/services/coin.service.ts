@@ -14,6 +14,8 @@ export const COIN_REWARDS = {
   CHECK_IN: 10,
   READ_THREE: 20,
   FAVORITE: 5,
+  READ_TEN: 30,
+  BOOKMARK: 5,
 } as const;
 export type RewardKind = keyof typeof COIN_REWARDS;
 export function createCoinService(
@@ -72,7 +74,8 @@ export function createCoinService(
     const favorites = await tx.coinDailyActivity.count({
       where: { userId, day, kind: 'FAVORITE' },
     });
-    return { READ_THREE: Math.min(reads, 3), FAVORITE: Math.min(favorites, 1) };
+    const bookmarks = await tx.coinDailyActivity.count({ where: { userId, day, kind: 'BOOKMARK' } });
+    return { READ_THREE: Math.min(reads, 3), READ_TEN: Math.min(reads, 10), FAVORITE: Math.min(favorites, 1), BOOKMARK: Math.min(bookmarks, 1) };
   }
   async function move(
     tx: Prisma.TransactionClient,
@@ -201,6 +204,8 @@ export function createCoinService(
           checkedIn: has('CHECK_IN'),
           checkInReward: 10,
           missions: [
+            { kind: 'READ_TEN', title: 'Đọc 10 chương khác nhau', progress: counts.READ_TEN, target: 10, reward: 30, claimed: has('READ_TEN') },
+            { kind: 'BOOKMARK', title: 'Lưu một dấu trang mới', progress: counts.BOOKMARK, target: 1, reward: 5, claimed: has('BOOKMARK') },
             {
               kind: 'READ_THREE',
               title: 'Đọc 3 chương khác nhau',
@@ -237,7 +242,7 @@ export function createCoinService(
           };
         if (kind !== 'CHECK_IN') {
           const counts = await progress(tx, userId, day);
-          if (counts[kind] < (kind === 'READ_THREE' ? 3 : 1))
+          if (counts[kind] < (kind === 'READ_THREE' ? 3 : kind === 'READ_TEN' ? 10 : 1))
             throw new HttpError(
               409,
               'MISSION_NOT_READY',
@@ -248,6 +253,8 @@ export function createCoinService(
           CHECK_IN: 'Điểm danh',
           READ_THREE: 'Nhiệm vụ đọc 3 chương',
           FAVORITE: 'Nhiệm vụ yêu thích truyện',
+          READ_TEN: 'Nhiệm vụ đọc 10 chương',
+          BOOKMARK: 'Nhiệm vụ dấu trang',
         }[kind];
         const balance = await move(
           tx,

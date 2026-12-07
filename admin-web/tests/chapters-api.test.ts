@@ -214,3 +214,16 @@ it('VIP update validates price, checks version and sends only access settings', 
     });
   expect(mock.history.patch).toHaveLength(1);
 });
+
+it('delete sends explicit confirmation and the version with exactly one request', async () => {
+  const { api, mock } = await fixture();
+  mock.onDelete(`/admin/chapters/${chapterId}`).reply((config) => {
+    expect(JSON.parse(config.data)).toEqual({
+      confirm: true,
+      expectedUpdatedAt: testChapter.updatedAt,
+    });
+    return [200, { data: { id: chapterId, storyId, deleted: true } }];
+  });
+  expect((await api.remove(chapterId, testChapter.updatedAt)).deleted).toBe(true);
+  expect(mock.history.delete).toHaveLength(1);
+});

@@ -29,6 +29,17 @@ export function createChaptersApi(client: AxiosInstance) {
   }
   return {
     detail,
+    async remove(
+      id: string,
+      version: string,
+    ): Promise<{ id: string; storyId: string; deleted: boolean }> {
+      storyId.parse(id);
+      return (
+        await client.delete(`/admin/chapters/${id}`, {
+          data: { confirm: true, expectedUpdatedAt: version },
+        })
+      ).data.data;
+    },
 
     async vip(id: string, isVip: boolean, coinPrice: number, version: string): Promise<Chapter> {
       storyId.parse(id);

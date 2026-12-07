@@ -180,7 +180,7 @@ test('Prisma ranking adapter uses one bounded snapshot, whitelist projection and
   assert.deepEqual(where, {
     publishStatus: 'PUBLISHED',
     type: 'COMIC',
-    ratings: { some: {} },
+    OR: [{ ratings: { some: {} } }, { comments: { some: { score: { not: null }, status: 'VISIBLE', parentId: null } } }],
   });
   assert.equal(r.data[0]!.rank, 21);
   assert.equal(r.data[0]!.readCount, 12);

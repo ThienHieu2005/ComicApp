@@ -15,7 +15,7 @@ import { MemoryAuthStore } from './helpers/memory-auth.store';
 import { errorHandler } from '../src/middlewares/error-handler';
 process.env.JWT_SECRET = randomBytes(48).toString('hex');
 test('fixed rewards and Vietnam calendar use server-side day boundaries', () => {
-  assert.deepEqual(COIN_REWARDS, { CHECK_IN: 10, READ_THREE: 20, FAVORITE: 5 });
+  assert.deepEqual(COIN_REWARDS, { CHECK_IN: 10, READ_THREE: 20, FAVORITE: 5, READ_TEN: 30, BOOKMARK: 5 });
   assert.equal(coinDay(new Date('2026-10-24T16:59:59.999Z')), '2026-10-24');
   assert.equal(coinDay(new Date('2026-10-24T17:00:00.000Z')), '2026-10-25');
 });
@@ -240,4 +240,69 @@ test('coin service maps aborted Prisma transactions to a safe conflict without r
     );
     assert.equal(calls, 1);
   }
+});
+
+
+test('new mission routes accept only server-defined kinds', () => fixture(async (request, calls, _store, id) => {
+  for (const kind of ['READ_TEN', 'BOOKMARK']) {
+    assert.equal((await request(`/me/coins/missions/${kind}/claim`, 'POST', {})).status, 200);
+    assert.deepEqual(calls.pop(), ['claim', id, kind]);
+  }
+}));
+
+test('new mission thresholds, daily idempotency and independent reading rewards', async () => {
+  const { createCoinService } = await import('../src/services/coin.service.js');
+  let reads = 9, bookmarks = 0, balance = 0;
+  const ledger = new Map<string, any>();
+  const tx: any = {
+    $executeRaw: async () => 0, $queryRaw: async () => [],
+    user: { findFirst: async () => ({ id: 'owner' }) },
+    coinDailyActivity: { count: async ({ where }: any) => where.kind === 'READ' ? reads : where.kind === 'BOOKMARK' ? bookmarks : 0 },
+    coinTransaction: {
+      findUnique: async ({ where }: any) => ledger.get(where.eventKey),
+      findMany: async () => [...ledger.values()],
+      create: async ({ data }: any) => { assert(!ledger.has(data.eventKey)); ledger.set(data.eventKey, data); return data; },
+    },
+    coinWallet: { findUnique: async () => ({ balance }), upsert: async () => ({ balance }), update: async ({ data }: any) => ({ balance: balance += data.balance.increment }) },
+  };
+  const fake = { $transaction: async (work: any) => work(tx) } as import('../src/generated/prisma/client').PrismaClient;
+  let now = Date.parse('2026-11-08T10:00:00Z');
+  const service = createCoinService(() => fake, () => now);
+  await assert.rejects(service.claim('owner', 'READ_TEN'), { code: 'MISSION_NOT_READY' });
+  await assert.rejects(service.claim('owner', 'BOOKMARK'), { code: 'MISSION_NOT_READY' });
+  assert.equal(balance, 0);
+  reads = 10; bookmarks = 1;
+  assert.equal((await service.claim('owner', 'READ_TEN')).reward, 30);
+  assert.equal((await service.claim('owner', 'READ_THREE')).reward, 20);
+  assert.equal((await service.claim('owner', 'BOOKMARK')).reward, 5);
+  assert.equal((await service.claim('owner', 'READ_TEN')).received, false);
+  assert.equal((await service.claim('owner', 'BOOKMARK')).received, false);
+  assert.equal(balance, 55);
+  const tasks = await service.tasks('owner');
+  assert.equal(tasks.missions.length, 4);
+  assert.equal(tasks.missions.find(m => m.kind === 'READ_TEN')?.progress, 10);
+  now += 86400000; reads = 0; bookmarks = 0;
+  await assert.rejects(service.claim('owner', 'BOOKMARK'), { code: 'MISSION_NOT_READY' });
+  assert.equal(balance, 55);
+});
+
+
+test('bookmark store records daily activity in the same transaction, only after successful creation', async () => {
+  const { createPrismaBookmarkStore } = await import('../src/services/bookmark.store.js');
+  const calls: any[] = [];
+  let fail = false;
+  const tx: any = { $executeRaw: async () => 0, $queryRaw: async () => [],
+    bookmark: { create: async () => { if (fail) throw new Error('failed'); return { id: 'bookmark' }; } },
+    coinDailyActivity: { createMany: async (args: any) => { calls.push(args); } },
+  };
+  const fake = { $transaction: async (work: any) => work(tx) } as import('../src/generated/prisma/client').PrismaClient;
+  const store = createPrismaBookmarkStore(() => fake);
+  const input = { chapterId: randomUUID(), storyId: randomUUID(), textOffset: 0, pageNumber: null };
+  await store.transaction('owner', 'write', tx => tx.create('owner', input, new Date()));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].skipDuplicates, true);
+  assert.deepEqual(calls[0].data[0], { userId: 'owner', day: coinDay(), kind: 'BOOKMARK', targetId: input.chapterId });
+  fail = true;
+  await assert.rejects(store.transaction('owner', 'write', tx => tx.create('owner', input, new Date())));
+  assert.equal(calls.length, 1);
 });

@@ -1,19 +1,26 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { BookOpen } from 'lucide-react-native';
-import { colors, radius } from '../lib/theme';
+import { useColors } from '../lib/theme';
 
 export function StoryCover({
   url,
   title,
   width = 74,
+  fluid = false,
 }: {
   url?: string | null;
   title: string;
   width?: number;
+  fluid?: boolean;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
+
   const [failedUrl, setFailedUrl] = useState<string>();
-  const dimensions = { width, height: width * 1.5 };
+  const dimensions = fluid
+    ? { width: '100%' as const, aspectRatio: 2 / 3 }
+    : { width, height: width * 1.5 };
   return url && /^https?:\/\//i.test(url) && failedUrl !== url ? (
     <Image
       source={{ uri: url }}
@@ -24,11 +31,18 @@ export function StoryCover({
     />
   ) : (
     <View style={[styles.cover, styles.fallback, dimensions]} accessibilityLabel="Chưa có ảnh bìa">
-      <BookOpen color={colors.primary} size={30} />
+      <BookOpen color={colors.primaryForeground} size={30} />
     </View>
   );
 }
-const styles = StyleSheet.create({
-  cover: { borderRadius: radius.sm, backgroundColor: colors.primarySoft },
-  fallback: { alignItems: 'center', justifyContent: 'center' },
-});
+const useStyles = () => {
+  const colors = useColors();
+  return useMemo(
+    () =>
+      StyleSheet.create({
+        cover: { borderRadius: 6, backgroundColor: colors.elevated },
+        fallback: { alignItems: 'center', justifyContent: 'center' },
+      }),
+    [colors],
+  );
+};

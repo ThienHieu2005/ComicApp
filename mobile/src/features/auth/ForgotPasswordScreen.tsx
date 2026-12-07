@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useMemo, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Redirect, useFocusEffect, useRouter } from 'expo-router';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Mail, ShieldCheck } from 'lucide-react-native';
@@ -6,12 +6,16 @@ import { AppHeader } from '../../components/AppHeader';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { ErrorState } from '../../components/States';
 import { useAuth } from '../../hooks/use-auth';
-import { colors, radius } from '../../lib/theme';
+import { useColors, radius } from '../../lib/theme';
 import { safeError } from '../../lib/errors';
-import { Action, ui } from '../stories/ui';
+import { Action, useUi } from '../stories/ui';
 import { passwordRecoveryApi, recoveryEmailInput, recoveryResetInput } from './password-recovery';
 
 export default function ForgotPasswordScreen() {
+  const colors = useColors();
+  const ui = useUi();
+  const styles = useStyles();
+
   const auth = useAuth(),
     router = useRouter();
   const [email, setEmail] = useState(''),
@@ -120,9 +124,9 @@ export default function ForgotPasswordScreen() {
         />
         <View style={styles.card}>
           {done ? (
-            <ShieldCheck color={colors.primary} size={32} />
+            <ShieldCheck color={colors.primaryForeground} size={32} />
           ) : (
-            <Mail color={colors.primary} size={32} />
+            <Mail color={colors.primaryForeground} size={32} />
           )}
           {done ? (
             <>
@@ -252,25 +256,32 @@ export default function ForgotPasswordScreen() {
     </KeyboardAvoidingView>
   );
 }
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderColor: colors.border,
-    borderWidth: 1,
-    padding: 20,
-    gap: 16,
-  },
-  label: { color: colors.ink, fontSize: 14, fontWeight: '600' },
-  input: {
-    backgroundColor: colors.background,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 12,
-    minHeight: 52,
-    paddingHorizontal: 14,
-    fontSize: 16,
-    color: colors.ink,
-  },
-  link: { color: colors.primary, fontSize: 15, paddingVertical: 14, minHeight: 48 },
-});
+const useStyles = () => {
+  const colors = useColors();
+  return useMemo(
+    () =>
+      StyleSheet.create({
+        card: {
+          backgroundColor: colors.surface,
+          borderRadius: radius.lg,
+          borderColor: colors.border,
+          borderWidth: 1,
+          padding: 20,
+          gap: 16,
+        },
+        label: { color: colors.ink, fontSize: 14, fontWeight: '600' },
+        input: {
+          backgroundColor: colors.background,
+          borderColor: colors.border,
+          borderWidth: 1,
+          borderRadius: 12,
+          minHeight: 52,
+          paddingHorizontal: 14,
+          fontSize: 16,
+          color: colors.ink,
+        },
+        link: { color: colors.primaryForeground, fontSize: 15, paddingVertical: 14, minHeight: 48 },
+      }),
+    [colors],
+  );
+};

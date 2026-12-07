@@ -32,7 +32,7 @@
 .user-summary a,
 .popular-story a {
   font-weight: 650;
-  color: #292341;
+  color: #000;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
@@ -157,7 +157,7 @@
 }
 .popular-list strong {
   white-space: nowrap;
-  color: #5c4487;
+  color: #000;
 }
 .popular-track {
   height: 4px;

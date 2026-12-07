@@ -27,14 +27,28 @@ function layout() {
     nativeEvent: { layout: { width: 300, height: 600 } },
   });
 }
-test('paged reading follows actual non-contiguous page numbers with disabled first/last controls', async () => {
+function swipe(index: number) {
+  const list = screen.getByTestId('comic-paged-list');
+  fireEvent(list, 'layout', { nativeEvent: { layout: { width: 300, height: 400 } } });
+  fireEvent(list, 'contentSizeChange', 900, 400);
+  fireEvent(list, 'scrollBeginDrag');
+  fireEvent.scroll(list, {
+    nativeEvent: {
+      contentOffset: { x: index * 300, y: 0 },
+      contentSize: { width: 900, height: 400 },
+      layoutMeasurement: { width: 300, height: 400 },
+    },
+  });
+  fireEvent(list, 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: index * 300 } } });
+}
+test('paged swipes follow actual page numbers without previous/next buttons', async () => {
   const changed = jest.fn();
   render(<ComicContent {...props} mode="paged" onPosition={changed} />);
   layout();
   expect(await screen.findByLabelText('Trang 1')).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Trang trước' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Trang trước' })).toBeNull();
   expect(changed).not.toHaveBeenCalled();
-  fireEvent.press(screen.getByRole('button', { name: 'Trang sau' }));
+  swipe(1);
   expect(await screen.findByLabelText('Trang 3')).toBeVisible();
   expect(changed).toHaveBeenLastCalledWith(
     expect.objectContaining({
@@ -44,9 +58,9 @@ test('paged reading follows actual non-contiguous page numbers with disabled fir
       progressPercent: 33.33,
     }),
   );
-  fireEvent.press(screen.getByRole('button', { name: 'Trang sau' }));
+  swipe(2);
   expect(await screen.findByLabelText('Trang 7')).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Trang sau' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Trang sau' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Đã đọc hết chương' })).toBeDisabled();
   expect(changed.mock.calls.some(([p]: [Position]) => p.progressPercent === 100)).toBe(false);
   fireEvent(screen.getByLabelText('Trang 7'), 'load');
@@ -54,7 +68,7 @@ test('paged reading follows actual non-contiguous page numbers with disabled fir
   expect(changed).toHaveBeenLastCalledWith(
     expect.objectContaining({ pageNumber: 7, progressPercent: 100 }),
   );
-  fireEvent.press(screen.getByRole('button', { name: 'Trang trước' }));
+  swipe(1);
   expect(await screen.findByLabelText('Trang 3')).toBeVisible();
 });
 test('restoring paged reading uses saved page and never overwrites saved progress on mount', async () => {
@@ -97,7 +111,7 @@ test('changing modes retains the current page without creating a progress write'
   rerender(<ComicContent {...props} mode="paged" onPosition={changed} />);
   expect(await screen.findByLabelText('Trang 3')).toBeVisible();
   expect(changed).not.toHaveBeenCalled();
-  fireEvent.press(screen.getByRole('button', { name: 'Trang sau' }));
+  swipe(2);
   expect(await screen.findByLabelText('Trang 7')).toBeVisible();
   changed.mockClear();
   rerender(<ComicContent {...props} mode="vertical" onPosition={changed} />);
@@ -186,4 +200,22 @@ test('zoom image failure is retryable and zoom resets when viewport changes', as
     nativeEvent: { layout: { width: 500, height: 300 } },
   });
   expect(screen.getByText('100%')).toBeVisible();
+});
+
+test('paged resize retains the current page without writing progress', async () => {
+  const changed = jest.fn();
+  render(<ComicContent {...props} mode="paged" onPosition={changed} />);
+  layout();
+  await screen.findByLabelText('Trang 1');
+  fireEvent(screen.getByTestId('comic-paged-list'), 'momentumScrollEnd', {
+    nativeEvent: { contentOffset: { x: 300 } },
+  });
+  expect(changed).not.toHaveBeenCalled();
+  swipe(1);
+  changed.mockClear();
+  fireEvent(screen.getByTestId('comic-viewport'), 'layout', {
+    nativeEvent: { layout: { width: 500, height: 400 } },
+  });
+  expect(screen.UNSAFE_getByType(FlatList).props.initialScrollIndex).toBe(1);
+  expect(changed).not.toHaveBeenCalled();
 });

@@ -16,7 +16,7 @@ test('Prisma feedback adapter aggregates scores, bounds replies and scopes write
     $executeRaw: async (text: TemplateStringsArray) => { sql.push({ text: text.join('?'), values: [] }); return 0; },
     user: { findFirst: op('user.findFirst', { id: userId }) }, story: { findUnique: op('story.findUnique', { id: storyId, publishStatus: 'PUBLISHED' }) },
     rating: { groupBy: op('rating.groupBy', [1, 4, 5].map((score) => ({ score, _count: { _all: 1 } }))), findMany: op('rating.findMany', []), upsert: op('rating.upsert', {}), deleteMany: op('rating.deleteMany', { count: 1 }) },
-    comment: { count: op('comment.count', 2), findFirst: op('comment.findFirst', row), findUnique: op('comment.findUnique', { storyId }),
+    comment: { groupBy: op('comment.groupBy', []), count: op('comment.count', 2), findFirst: op('comment.findFirst', row), findUnique: op('comment.findUnique', { storyId }),
       findMany: async (args: any) => { calls.push({ operation: 'comment.findMany', args }); return args.select.replies ? [{ ...row, replies: [], _count: { replies: 2 } }] : [row]; },
       create: op('comment.create', row), update: op('comment.update', row), delete: op('comment.delete', row),
     },
@@ -31,7 +31,7 @@ test('Prisma feedback adapter aggregates scores, bounds replies and scopes write
     const roots = await adapter.roots(storyId, { page: 1, limit: 20, sort: 'oldest' }); assert.equal(roots.data[0].replyCount, 2);
     await adapter.replies(id, storyId, { page: 2, limit: 20, sort: 'oldest' });
     assert.equal(await adapter.commentStoryId(id), storyId); await adapter.comment(id, storyId);
-    await adapter.createComment(userId, storyId, { content: 'Text' }); await adapter.editComment(id, 'Edited');
+    await adapter.createComment(userId, storyId, { content: 'Text', score: 4 }); await adapter.editComment(id, 'Edited');
     await adapter.replyCount(id); await adapter.deleteComment(id); await adapter.moderate(id, 'HIDDEN');
   });
   const args = (name: string) => calls.filter((r) => r.operation === name).map((r) => r.args);
@@ -49,7 +49,7 @@ test('Prisma feedback adapter aggregates scores, bounds replies and scopes write
   assert.deepEqual(roots.select._count.select.replies.where, { status: 'VISIBLE', storyId });
   assert.deepEqual(replies.where, { storyId, parentId: id, status: 'VISIBLE' }); assert.equal(replies.skip, 20);
   assert.deepEqual(args('comment.findFirst')[0].where, { id, storyId }); assert.deepEqual(args('comment.findUnique')[0].select, { storyId: true });
-  assert.deepEqual(args('comment.create')[0].data, { userId, storyId, content: 'Text', parentId: null, status: 'VISIBLE' });
+  assert.deepEqual(args('comment.create')[0].data, { userId, storyId, content: 'Text', score: 4, parentId: null, status: 'VISIBLE' });
   assert.deepEqual(args('comment.update').map((r) => r.data), [{ content: 'Edited' }, { status: 'HIDDEN' }]);
   assert.deepEqual(args('comment.count').at(-1).where, { parentId: id }); // Includes HIDDEN replies for safe deletion.
   const before = sql.length;

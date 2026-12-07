@@ -18,6 +18,7 @@ export interface ChapterTransaction {
   create(storyId: string, input: ChapterCreateInput): Promise<ChapterRecord>;
   update(id: string, input: ChapterUpdateInput & { publishStatus?: PublishStatus }, updatedAt?: Date): Promise<ChapterRecord>;
   replacePages(id: string, pages: PageInput[], updatedAt?: Date): Promise<ChapterRecord>;
+  remove(id: string): Promise<void>;
   touchStory(id: string): Promise<void>;
 }
 export interface ChapterStore {

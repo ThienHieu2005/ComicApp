@@ -59,7 +59,7 @@ test.each([undefined, 'production', 'preview'])(
       'expo-build-properties',
       { android: { usesCleartextTraffic: false } },
     ]);
-    expect(config.name).toBe('WebNovel Reader');
+    expect(config.name).toBe('ComicApp');
   },
 );
 test('demo enables HTTP and preserves Android identity, native plugins and EAS project linkage', () => {
@@ -73,7 +73,7 @@ test('demo enables HTTP and preserves Android identity, native plugins and EAS p
   });
   expect(config.android.package).toBe('com.webnovel.reader.demo');
   expect(config.android.versionCode).toBe(1);
-  expect(config.name).toBe('WebNovel Reader Demo');
+  expect(config.name).toBe('ComicApp');
   expect(config.extra.eas.projectId).toBe('placeholder-test-only');
   expect(
     config.plugins.filter(
@@ -85,5 +85,5 @@ test('demo enables HTTP and preserves Android identity, native plugins and EAS p
     'expo-build-properties',
     { android: { usesCleartextTraffic: true } },
   ]);
-  expect(baseApp.name).toBe('WebNovel Reader');
+  expect(baseApp.name).toBe('ComicApp');
 });

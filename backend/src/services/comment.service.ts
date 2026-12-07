@@ -32,6 +32,7 @@ export function createCommentService(store?: FeedbackStore) {
       });
     },
     create(userId: string, storyId: string, input: CommentInput) {
+      if (!input.parentId && (!Number.isInteger(input.score) || input.score! < 1 || input.score! > 5)) throw new HttpError(400, 'RATING_REQUIRED', 'A score from 1 to 5 is required');
       return run(storyId, 'write', async (tx) => {
         await feedbackActor(tx, userId); await feedbackStory(tx, storyId, true);
         if (input.parentId) {
@@ -39,27 +40,14 @@ export function createCommentService(store?: FeedbackStore) {
           if (!parent || parent.status !== 'VISIBLE') throw missingComment();
           if (parent.parentId !== null) throw new HttpError(400, 'REPLY_DEPTH_EXCEEDED', 'Replies can only target a root comment');
         }
-        return publicComment(await tx.createComment(userId, storyId, input));
+        return publicComment(await tx.createComment(userId, storyId, input.parentId ? { content: input.content, parentId: input.parentId } : input));
       });
     },
-    edit(userId: string, id: string, content: string) {
-      return withComment(id, 'write', async (tx, storyId) => {
-        await feedbackActor(tx, userId); await feedbackStory(tx, storyId, true);
-        const value = await tx.comment(id, storyId); if (!value) throw missingComment();
-        if (value.userId !== userId) throw new HttpError(403, 'FORBIDDEN', 'Only the comment owner may edit it');
-        const parent = value.parentId ? await tx.comment(value.parentId, storyId) : null;
-        if (value.status !== 'VISIBLE' || (value.parentId && (!parent || parent.status !== 'VISIBLE'))) throw new HttpError(409, 'COMMENT_HIDDEN', 'A hidden comment or thread cannot be edited');
-        return publicComment(await tx.editComment(id, content));
-      });
+    async edit(_userId: string, _id: string, _content: string) {
+      throw new HttpError(403, 'FEEDBACK_IMMUTABLE', 'Submitted comments cannot be edited');
     },
-    remove(userId: string, id: string) {
-      return withComment(id, 'write', async (tx, storyId) => {
-        await feedbackActor(tx, userId); await feedbackStory(tx, storyId, true, false);
-        const value = await tx.comment(id, storyId); if (!value) throw missingComment();
-        if (value.userId !== userId) throw new HttpError(403, 'FORBIDDEN', 'Only the comment owner may delete it');
-        if (await tx.replyCount(id)) throw new HttpError(409, 'COMMENT_HAS_REPLIES', 'Comments with replies cannot be deleted');
-        await tx.deleteComment(id); return { removed: true };
-      });
+    async remove(_userId: string, _id: string) {
+      throw new HttpError(403, 'FEEDBACK_IMMUTABLE', 'Submitted comments cannot be deleted');
     },
     moderate(userId: string, id: string, status: CommentStatus) {
       return withComment(id, 'write', async (tx, storyId) => {

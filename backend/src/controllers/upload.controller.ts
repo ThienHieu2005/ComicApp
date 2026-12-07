@@ -22,14 +22,14 @@ export function createUploadController(service: UploadService, capacity: UploadC
       const values = await service.upload(kind, batch.files, abort.signal);
       await batch.cleanup();
       batch = undefined;
-      if (kind === 'cover') {
+      if (kind !== 'chapter-pages') {
         const { secureUrl, publicId } = values[0];
-        res.status(201).json({ success: true, message: 'Cover uploaded', data: { secureUrl, publicId } });
+        res.status(201).json({ success: true, message: kind === 'avatar' ? 'Avatar uploaded' : 'Cover uploaded', data: { secureUrl, publicId } });
       } else res.status(201).json({ success: true, message: 'Chapter images uploaded', data: values });
     } finally {
       try { await batch?.cleanup(); }
       finally { res.removeListener('close', cancel); release(); }
     }
   };
-  return { cover: handler('cover'), chapterPages: handler('chapter-pages') };
+  return { avatar: handler('avatar'), cover: handler('cover'), chapterPages: handler('chapter-pages') };
 }

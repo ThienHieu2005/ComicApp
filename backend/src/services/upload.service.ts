@@ -5,7 +5,7 @@ import type { ImageStorage, UploadedImage, UploadFile, UploadKind } from '../typ
 import { HttpError } from '../utils/http-error';
 import { withUploadSlot } from '../utils/upload-capacity';
 
-const folders: Record<UploadKind, string> = { cover: 'webnovel/covers', 'chapter-pages': 'webnovel/chapter-pages' };
+const folders: Record<UploadKind, string> = { avatar: 'webnovel/avatars', cover: 'webnovel/covers', 'chapter-pages': 'webnovel/chapter-pages' };
 export function createUploadService(storage: ImageStorage = cloudinaryStorage) {
   return {
     assertReady() { storage.assertReady(); },

@@ -34,14 +34,14 @@ test('font, size, spacing and theme survive a new store (application restart)', 
   const disk = memory(),
     first = createReaderSettings(disk);
   await first.hydrate();
-  first.update({ font: 'serif', fontSize: 26, lineSpacing: 2.1, theme: 'dark' });
+  first.update({ font: 'serif', fontSize: 26, lineSpacing: 2.1, theme: 'dark', mode: 'paged' });
   await first.flush();
   const reopened = createReaderSettings(disk);
   await reopened.hydrate();
   expect(reopened.store.getState().preferences).toEqual(first.store.getState().preferences);
   expect(JSON.parse(disk.value()!)).toEqual({
     version: 1,
-    preferences: { font: 'serif', fontSize: 26, lineSpacing: 2.1, theme: 'dark' },
+    preferences: { font: 'serif', fontSize: 26, lineSpacing: 2.1, theme: 'dark', mode: 'paged' },
   });
 });
 test.each(['broken JSON', 'null', '{"version":99}', '{"version":1,"preferences":null}'])(

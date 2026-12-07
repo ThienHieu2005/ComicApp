@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "WebNovel Reader",
+    "name": "ComicApp",
     "slug": "webnovel-reader",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/book-icon.png",
     "scheme": "webnovel-reader",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false
     },
@@ -14,8 +14,8 @@
       "package": "com.webnovel.reader.demo",
       "versionCode": 1,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/book-icon.png",
-        "backgroundColor": "#16786B"
+        "foregroundImage": "./assets/book-icon-adaptive.png",
+        "backgroundColor": "#120C3A"
       }
     },
     "web": {
@@ -28,14 +28,24 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F6F8F7"
+          "backgroundColor": "#080808",
+          "image": "./assets/book-icon.png",
+          "imageWidth": 120
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Cho phép ComicApp chọn ảnh đại diện từ thư viện.",
+          "cameraPermission": "Cho phép ComicApp chụp ảnh đại diện.",
+          "microphonePermission": false
         }
       ]
     ],
     "experiments": {
       "typedRoutes": true
     },
-    "backgroundColor": "#F6F8F7",
+    "backgroundColor": "#080808",
     "extra": {
       "router": {},
       "eas": {

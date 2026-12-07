@@ -4,6 +4,7 @@ import { useStory } from '../stories/queries';
 import { Badge, Loading, QueryError } from '../stories/components';
 import { dateLabel, storyId } from '../stories/model';
 import { useChapters } from './queries';
+import { DeleteChapter } from './DeleteChapter';
 import { PublishChapter } from './PublishChapter';
 import './chapters.css';
 export function ChapterListPage() {
@@ -134,6 +135,7 @@ export function ChapterListPage() {
                           <div className="stories-row-actions">
                             <Link to={`${root}/${chapter.id}`}>Chi tiết</Link>
                             <Link to={`${root}/${chapter.id}/edit`}>Chỉnh sửa</Link>
+                            <DeleteChapter chapter={chapter} />
                             {chapter.publishStatus === 'DRAFT' && (
                               <PublishChapter
                                 key={chapter.updatedAt}

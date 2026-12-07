@@ -13,6 +13,10 @@ import { ApiError } from '../src/lib/errors';
 import { chapter, comic, genre, novel, result } from './catalog-fixtures';
 import { readerApi } from '../src/features/reader/api';
 import { novelChapter } from './reader-fixtures';
+import { feedbackApi } from '../src/features/feedback/api';
+import { comment, thread, ratingPage, feedbackPage } from './feedback-fixtures';
+import Feedback from '../src/app/feedback/[id]';
+import { Text, Share } from 'react-native';
 
 jest.mock('../src/services/runtime', () => ({
   api: jest.requireActual('axios').default.create(),
@@ -30,6 +34,10 @@ jest.mock('../src/features/reader/api', () => ({
 jest.mock('../src/features/stories/api', () => ({
   ...jest.requireActual('../src/features/stories/api'),
   catalogApi: { stories: jest.fn(), story: jest.fn(), chapters: jest.fn(), genres: jest.fn() },
+}));
+jest.mock('../src/features/feedback/api', () => ({
+  ...jest.requireActual('../src/features/feedback/api'),
+  feedbackApi: { ratings: jest.fn(), comments: jest.fn() },
 }));
 const api = jest.mocked(catalogApi);
 function open(url = '/') {
@@ -51,6 +59,8 @@ function open(url = '/') {
       search: Search,
       'story/[id]': Detail,
       'reader/[id]': Reader,
+      'feedback/[id]': Feedback,
+      login: () => <Text>Connexion fixture</Text>,
     },
     { initialUrl: url },
   );
@@ -63,6 +73,8 @@ beforeEach(() => {
   api.genres.mockResolvedValue([genre]);
   api.story.mockResolvedValue(novel);
   api.chapters.mockResolvedValue(result([chapter], 1, 1, 20));
+  jest.mocked(feedbackApi.ratings).mockResolvedValue(ratingPage());
+  jest.mocked(feedbackApi.comments).mockResolvedValue(feedbackPage([thread]));
 });
 afterEach(() => jest.useRealTimers());
 test('Home loads real-shaped data into new, NOVEL and COMIC sections for a Guest', async () => {
@@ -73,12 +85,12 @@ test('Home loads real-shaped data into new, NOVEL and COMIC sections for a Guest
   expect((await screen.findAllByText(novel.title)).length).toBe(2);
   expect(screen.getByText(comic.title)).toBeVisible();
   expect(api.stories).toHaveBeenCalledWith(
-    { type: 'NOVEL', sort: 'newest', limit: 4 },
+    { type: 'NOVEL', sort: 'newest', limit: 8 },
     1,
     expect.anything(),
   );
   expect(api.stories).toHaveBeenCalledWith(
-    { type: 'COMIC', sort: 'newest', limit: 4 },
+    { type: 'COMIC', sort: 'newest', limit: 8 },
     1,
     expect.anything(),
   );
@@ -109,8 +121,10 @@ test('Explore combines genre, type, status and supported sort on the public stor
   open('/explore');
   fireEvent.press(await screen.findByLabelText('Thể loại: Kỳ ảo'));
   fireEvent.press(screen.getByLabelText('Loại truyện: Truyện tranh'));
+  fireEvent.press(screen.getByLabelText('Bộ lọc nâng cao'));
   fireEvent.press(screen.getByLabelText('Trạng thái: Hoàn thành'));
   fireEvent.press(screen.getByLabelText('Sắp xếp: Tên A–Z'));
+  fireEvent.press(screen.getByText('Lưu lại'));
   await waitFor(() =>
     expect(api.stories).toHaveBeenLastCalledWith(
       { type: 'COMIC', status: 'COMPLETED', genreId: genre.id, sort: 'title' },
@@ -173,7 +187,7 @@ test('Search ignores blank input and clears old results', async () => {
   fireEvent.changeText(screen.getByLabelText('Tìm truyện theo tên'), '   ');
   act(() => jest.advanceTimersByTime(500));
   expect(api.stories).not.toHaveBeenCalled();
-  expect(screen.getByText('Bạn muốn đọc gì hôm nay?')).toBeVisible();
+  expect(screen.getByText('Nhập tên truyện để tìm kiếm')).toBeVisible();
 });
 test('Search loads more results, navigates to Story Detail and resets for a new term', async () => {
   jest.useFakeTimers();
@@ -201,6 +215,82 @@ test('Story Detail shows actual metadata, published count and chapters', async (
   expect(await screen.findByText('1 chương đã xuất bản')).toBeVisible();
   expect(screen.getByText('Chương 3 · Khởi đầu')).toBeVisible();
   expect(screen.getByLabelText('Chưa có ảnh bìa')).toBeVisible();
+});
+
+test('book detail previews real ratings/comments and links to the feedback screen', async () => {
+  open(`/story/${novel.id}`);
+  expect(await screen.findByText('1 người đánh giá')).toBeVisible();
+  expect(await screen.findByText(comment.content)).toBeVisible();
+  expect(screen.queryByText('Độ hot')).toBeNull();
+  fireEvent.press(screen.getByLabelText('Xem đánh giá truyện'));
+  await waitFor(() => expect(screen).toHavePathname(`/feedback/${novel.id}`));
+  expect(screen).toHaveSearchParams({ id: novel.id, title: novel.title });
+  expect(await screen.findByText('4.00 / 5')).toBeVisible();
+});
+
+test('chapter preview expands without fetching or changing chapter order', async () => {
+  const rows = Array.from({ length: 5 }, (_, i) => ({
+    ...chapter,
+    id: `30000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+    chapterNumber: i + 1,
+    title: `Tập kiểm thử ${i + 1}`,
+  }));
+  api.chapters.mockResolvedValue(result(rows, 1, 5, 20));
+  open(`/story/${novel.id}`);
+  await screen.findByText('5 chương đã xuất bản');
+  expect(screen.queryByText('Chương 4 · Tập kiểm thử 4')).toBeNull();
+  fireEvent.press(screen.getByText('Xem tất cả tập'));
+  expect(screen.getByText('Chương 4 · Tập kiểm thử 4')).toBeVisible();
+  expect(screen.getByText('Chương 5 · Tập kiểm thử 5')).toBeVisible();
+  expect(api.chapters).toHaveBeenCalledTimes(1);
+});
+
+test('description expansion preserves the original text', async () => {
+  const description = 'Một đoạn văn tiếng Việt còn nguyên dấu và xuống dòng.\n'.repeat(10);
+  api.story.mockResolvedValue({ ...novel, description });
+  open(`/story/${novel.id}`);
+  const text = await screen.findByText(description);
+  expect(text.props.numberOfLines).toBe(4);
+  fireEvent.press(screen.getByText('Xem thêm mô tả'));
+  expect(screen.getByText(description).props.numberOfLines).toBeUndefined();
+  fireEvent.press(screen.getByText('Thu gọn mô tả'));
+  expect(screen.getByText(description).props.numberOfLines).toBe(4);
+});
+
+test('related books omit the current book and use the same story type', async () => {
+  const other = { ...novel, id: comic.id, title: 'Tác phẩm liên quan' };
+  api.stories.mockResolvedValue(result([novel, other]));
+  open(`/story/${novel.id}`);
+  expect(await screen.findByLabelText(`Xem ${other.title}`)).toBeVisible();
+  expect(screen.queryByLabelText(`Xem ${novel.title}`)).toBeNull();
+  expect(api.stories).toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'NOVEL', limit: 6, sort: 'updated' }),
+    1,
+    expect.anything(),
+  );
+});
+
+test('compact Save asks a Guest to sign in without writing favorites', async () => {
+  open(`/story/${novel.id}`);
+  fireEvent.press(await screen.findByLabelText('Lưu vào giá sách'));
+  await waitFor(() => expect(screen).toHavePathname('/login'));
+  expect(screen).toHaveSearchParams({ next: `/story/${novel.id}` });
+});
+
+test('Share is explicit and contains only the public book title and author', async () => {
+  const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.dismissedAction });
+  try {
+    open(`/story/${novel.id}`);
+    await screen.findByText(novel.title);
+    expect(share).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByLabelText('Chia sẻ truyện'));
+    expect(share).toHaveBeenCalledWith({
+      title: novel.title,
+      message: `${novel.title} — ${novel.authorName}\nKhám phá trên ComicApp.`,
+    });
+  } finally {
+    share.mockRestore();
+  }
 });
 test('Guest starts reading the first published chapter using both UUIDs, even when chapterNumber starts at 3', async () => {
   open(`/story/${novel.id}`);
@@ -299,8 +389,60 @@ test('clearing Search cancels visible results and never requests an empty search
   fireEvent.changeText(screen.getByLabelText('Tìm truyện theo tên'), 'xanh');
   act(() => jest.advanceTimersByTime(400));
   await screen.findByText(novel.title);
-  fireEvent.press(screen.getByText('Xóa tìm kiếm'));
+  fireEvent.press(screen.getByLabelText('Xóa tìm kiếm'));
   act(() => jest.advanceTimersByTime(500));
   expect(screen.queryByText(novel.title)).toBeNull();
   expect(api.stories).toHaveBeenCalledTimes(1);
+});
+
+test('filter sheet drafts do not fetch until saved and cancel discards changes', async () => {
+  open('/explore');
+  await screen.findByLabelText('Thể loại: Kỳ ảo');
+  fireEvent.press(screen.getByLabelText('Bộ lọc nâng cao'));
+  const calls = api.stories.mock.calls.length;
+  fireEvent.press(screen.getByLabelText('Trạng thái: Hoàn thành'));
+  expect(api.stories.mock.calls.length).toBe(calls);
+  fireEvent.press(screen.getByText('Hủy'));
+  expect(api.stories.mock.calls.length).toBe(calls);
+  fireEvent.press(screen.getByLabelText('Bộ lọc nâng cao'));
+  expect(screen.getByLabelText('Trạng thái: Tất cả').props.accessibilityState.selected).toBe(true);
+  fireEvent.press(screen.getByLabelText('Trạng thái: Hoàn thành'));
+  fireEvent.press(screen.getByText('Lưu lại'));
+  await waitFor(() =>
+    expect(api.stories).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: 'COMPLETED' }),
+      1,
+      expect.anything(),
+    ),
+  );
+  fireEvent.press(screen.getByLabelText('Bộ lọc nâng cao'));
+  fireEvent.press(screen.getByText('Đặt lại bộ lọc'));
+  fireEvent.press(screen.getByText('Lưu lại'));
+  await waitFor(() =>
+    expect(api.stories).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: undefined, sort: 'newest' }),
+      1,
+      expect.anything(),
+    ),
+  );
+});
+
+test('Search clear button removes results without another query', async () => {
+  jest.useFakeTimers();
+  api.stories.mockResolvedValue(result([novel]));
+  open('/search');
+  fireEvent.changeText(screen.getByLabelText('Tìm truyện theo tên'), 'xanh');
+  act(() => jest.advanceTimersByTime(400));
+  await screen.findByText(novel.title);
+  const calls = api.stories.mock.calls.length;
+  fireEvent.press(screen.getByLabelText('Xóa tìm kiếm'));
+  expect(screen.queryByText(novel.title)).toBeNull();
+  expect(screen.getByLabelText('Tìm truyện theo tên')).toHaveDisplayValue('');
+  act(() => jest.advanceTimersByTime(500));
+  expect(api.stories.mock.calls.length).toBe(calls);
+});
+test('Search back falls back to catalog on a direct link', async () => {
+  open('/search');
+  fireEvent.press(screen.getByLabelText('Quay lại'));
+  await waitFor(() => expect(screen).toHavePathname('/'));
 });

@@ -85,3 +85,34 @@ test('known coin errors retain safe codes without reflecting raw messages/secret
     expect(JSON.stringify(result)).not.toContain('secret');
   }
 });
+
+test('new missions send no client-controlled reward and parse new ledger kinds', async () => {
+  for (const kind of ['READ_TEN', 'BOOKMARK'] as const) {
+    mock
+      .onPost(`/me/coins/missions/${kind}/claim`)
+      .reply(200, {
+        success: true,
+        data: { received: true, reward: kind === 'READ_TEN' ? 30 : 5, balance: 55 },
+      });
+    await api.claim(kind);
+  }
+  expect(mock.history.post.map((r) => JSON.parse(r.data as string))).toEqual([{}, {}]);
+  mock
+    .onGet('/me/coins')
+    .reply(200, {
+      success: true,
+      data: {
+        balance: 55,
+        transactions: ['READ_TEN', 'BOOKMARK'].map((kind) => ({
+          id,
+          kind,
+          amount: 5,
+          balanceAfter: 55,
+          description: 'Thưởng',
+          createdAt: '2026-11-08T00:00:00Z',
+        })),
+        pagination: { page: 1, limit: 20, total: 2, totalPages: 1 },
+      },
+    });
+  expect((await api.wallet()).transactions).toHaveLength(2);
+});

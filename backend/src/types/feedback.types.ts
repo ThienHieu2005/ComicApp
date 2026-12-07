@@ -8,10 +8,10 @@ export interface RatingEntry extends RatingInput {
 }
 export interface CommentEntry {
   id: string; userId: string; storyId: string; parentId: string | null; content: string;
-  status: CommentStatus; createdAt: Date; updatedAt: Date; user: FeedbackUser;
+  score?: number | null; status: CommentStatus; createdAt: Date; updatedAt: Date; user: FeedbackUser;
 }
 export interface CommentThread extends CommentEntry { replies: CommentEntry[]; replyCount: number; }
-export interface CommentInput { content: string; parentId?: string | null; }
+export interface CommentInput { score?: number; content: string; parentId?: string | null; }
 export interface FeedbackPage<T> { data: T[]; total: number; }
 export interface FeedbackTransaction {
   activeUser(id: string, admin?: boolean): Promise<boolean>;

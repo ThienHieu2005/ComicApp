@@ -85,8 +85,9 @@ test('comment writes send no client-selected user or role', async () => {
   mock.onPost().reply(201, envelope({ data: reply }));
   mock.onPatch().reply(200, envelope({ data: comment }));
   mock.onDelete().reply(200, envelope({ data: { removed: true } }));
-  await api.createComment(novel.id, { content: ' Phản hồi ', parentId: comment.id });
+  await api.createComment(novel.id, { score: 4, content: ' Phản hồi ', parentId: comment.id });
   expect(JSON.parse(mock.history.post[0].data)).toEqual({
+    score: 4,
     content: 'Phản hồi',
     parentId: comment.id,
   });
@@ -113,7 +114,7 @@ test.each(['', ' ', '<b>HTML</b>', '\u200b', 'a\x00b', 'a'.repeat(3001)])(
   (content) => expect(commentInput.safeParse({ content }).success).toBe(false),
 );
 test('matches backend character boundaries, optional review and newline content', () => {
-  expect(commentInput.parse({ content: '  Dòng 1\nDòng 2  ' }).content).toBe('Dòng 1\nDòng 2');
+  expect(commentInput.parse({ score: 4, content: '  Dòng 1\nDòng 2  ' }).content).toBe('Dòng 1\nDòng 2');
   expect(ratingInput.safeParse({ score: 5, reviewText: 'a'.repeat(2001) }).success).toBe(false);
   expect(ratingInput.safeParse({ score: 5, reviewText: null }).success).toBe(true);
   expect(profileInput.safeParse({ displayName: 'a'.repeat(101) }).success).toBe(false);

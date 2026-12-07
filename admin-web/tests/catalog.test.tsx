@@ -346,12 +346,12 @@ it('shows safe comment list errors and supports reload', async () => {
 });
 it.each(['/genres', '/comments'])('Guest cannot query %s', async (path) => {
   await setup(path, 'guest');
-  expect(screen.getByRole('heading', { name: 'Chào mừng trở lại' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Đăng nhập quản trị' })).toBeVisible();
   expect(storiesApi.genres).not.toHaveBeenCalled();
   expect(commentsApi.list).not.toHaveBeenCalled();
 });
 it('USER cannot access moderation UI', async () => {
   await setup('/comments', 'user');
-  expect(screen.getByRole('heading', { name: 'Chào mừng trở lại' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Đăng nhập quản trị' })).toBeVisible();
   expect(commentsApi.list).not.toHaveBeenCalled();
 });

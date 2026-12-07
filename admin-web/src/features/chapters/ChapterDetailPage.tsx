@@ -5,6 +5,7 @@ import { useStory } from '../stories/queries';
 import { Badge, Loading, QueryError } from '../stories/components';
 import { dateLabel, storyId } from '../stories/model';
 import { useChapter } from './queries';
+import { DeleteChapter } from './DeleteChapter';
 import { PublishChapter } from './PublishChapter';
 import './chapters.css';
 import { VipChapter } from './VipChapter';
@@ -38,6 +39,7 @@ export function ChapterDetailPage() {
           <Link className="stories-button secondary" to={`${root}/${chapterId}/edit`}>
             <Pencil size={16} /> Chỉnh sửa chương
           </Link>
+          <DeleteChapter chapter={current} detail />
           {current.publishStatus === 'DRAFT' && (
             <PublishChapter
               key={current.updatedAt}

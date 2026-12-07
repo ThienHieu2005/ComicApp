@@ -113,7 +113,7 @@ test('guest wallet offers login and does not query private data', () => {
 test('wallet shows balance/tasks and disables incomplete mission', async () => {
   openWallet();
   expect(await screen.findByText('Điểm danh +10 Coin')).toBeTruthy();
-  expect(screen.getByText('2/3 · Mỗi ngày một lần')).toBeTruthy();
+  expect(screen.getByText('2/3 · Hôm nay')).toBeTruthy();
   fireEvent.press(screen.getByText('Đang thực hiện'));
   expect(api.claim).not.toHaveBeenCalled();
   fireEvent.press(screen.getByText('Nhận 5 Coin'));
@@ -180,4 +180,34 @@ test('already-unlocked response offers read without another debit', async () => 
   fireEvent.press(await screen.findByText('Đọc chương đã mở khóa'));
   expect(opened).toHaveBeenCalledTimes(1);
   expect(api.unlock).not.toHaveBeenCalled();
+});
+
+test('wallet shows four missions and claims new rewards using their own kinds', async () => {
+  api.tasks.mockResolvedValue({
+    ...tasks,
+    missions: [
+      ...tasks.missions,
+      {
+        kind: 'READ_TEN',
+        title: 'Đọc 10 chương khác nhau',
+        progress: 10,
+        target: 10,
+        reward: 30,
+        claimed: false,
+      },
+      {
+        kind: 'BOOKMARK',
+        title: 'Lưu một dấu trang mới',
+        progress: 1,
+        target: 1,
+        reward: 5,
+        claimed: true,
+      },
+    ],
+  });
+  openWallet();
+  await screen.findByText('Lưu một dấu trang mới');
+  expect(screen.getByText('Đã nhận thưởng')).toBeTruthy();
+  fireEvent.press(screen.getByText('Nhận 30 Coin'));
+  await waitFor(() => expect(api.claim).toHaveBeenCalledWith('READ_TEN', expect.anything()));
 });

@@ -1,25 +1,26 @@
 import { useRef, useState } from 'react';
 import { Link, useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
-import { Bookmark as BookmarkIcon, BookOpen, Trash2 } from 'lucide-react-native';
+import { Bookmark as BookmarkIcon, ArrowLeft, Play, Trash2 } from 'lucide-react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ScreenContainer } from '../../components/ScreenContainer';
-import { AppHeader } from '../../components/AppHeader';
+import { StoryCover } from '../../components/StoryCover';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { colors, radius } from '../../lib/theme';
+import { useColors } from '../../lib/theme';
 import { safeError } from '../../lib/errors';
-import { Action, ui } from '../stories/ui';
+import { Action, useUi } from '../stories/ui';
 import { usePrivateScope } from '../library/session';
 import { useBookmarks } from './queries';
 import { bookmarkApi, type Bookmark } from './api';
 
 export default function BookmarksScreen() {
+  const ui = useUi();
+
   const scope = usePrivateScope();
   if (!scope.userId)
     return (
-      <ScreenContainer>
-        <AppHeader title="Dấu trang" />
+      <ScreenContainer header={<BookmarkHeader />}>
         <EmptyState
           title="Giữ lại những trang bạn yêu thích"
           message="Đăng nhập để lưu chương và mở lại vị trí đã đánh dấu."
@@ -32,6 +33,7 @@ export default function BookmarksScreen() {
   return <ActiveBookmarks key={`${scope.userId}:${scope.epoch}`} />;
 }
 function ActiveBookmarks() {
+  const colors = useColors();
   const query = useBookmarks(),
     { scope } = query,
     cache = useQueryClient(),
@@ -67,26 +69,20 @@ function ActiveBookmarks() {
   const entries = query.data?.pages.flatMap((p) => p.data) ?? [];
   return (
     <ScreenContainer
+      header={<BookmarkHeader />}
       refreshing={query.isRefetching}
       onRefresh={() => {
         void query.refetch();
       }}
     >
-      <AppHeader title="Dấu trang" subtitle="MỞ LẠI MỘT ĐOẠN CHUYỆN ĐÁNG NHỚ" />
-      <View
-        style={{
-          borderRadius: radius.lg,
-          backgroundColor: colors.primarySoft,
-          padding: 18,
-          gap: 8,
-        }}
-      >
-        <BookmarkIcon size={24} color={colors.primary} />
-        <Text style={ui.heading}>Những chương đã đánh dấu</Text>
-        <Text style={ui.body}>
-          Mỗi chương giữ một dấu trang. Xóa dấu trang không xóa truyện hoặc tiến độ đọc.
-        </Text>
-      </View>
+      {!query.isPending && !query.error && entries.length > 0 && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+          <BookmarkIcon size={14} color={colors.primaryForeground} />
+          <Text style={{ color: colors.muted, fontSize: 12 }}>
+            {query.data?.pages[0]?.pagination.total ?? entries.length} dấu trang đã lưu
+          </Text>
+        </View>
+      )}
       {error ? <ErrorState message={error} /> : null}
       {query.isPending ? (
         <LoadingState label="Đang tải dấu trang…" />
@@ -106,40 +102,85 @@ function ActiveBookmarks() {
         entries.map((item) => (
           <View
             key={item.id}
-            style={{
-              backgroundColor: colors.surface,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: radius.lg,
-              padding: 18,
-              gap: 12,
-            }}
+            style={{ backgroundColor: colors.surface, borderRadius: 18, padding: 14, gap: 12 }}
           >
-            <Text
-              style={{ color: colors.primary, fontSize: 11, fontWeight: '700', letterSpacing: 1 }}
+            <View style={{ flexDirection: 'row', gap: 13 }}>
+              <StoryCover
+                url={item.story?.coverUrl}
+                title={item.story?.title ?? 'Dấu trang'}
+                width={62}
+              />
+              <View style={{ flex: 1, gap: 6 }}>
+                <Text
+                  style={{
+                    color: colors.primaryForeground,
+                    fontSize: 10,
+                    fontWeight: '600',
+                    letterSpacing: 0.6,
+                  }}
+                >
+                  {!item.story
+                    ? 'KHÔNG KHẢ DỤNG'
+                    : item.story.type === 'COMIC'
+                      ? 'TRUYỆN TRANH'
+                      : 'TIỂU THUYẾT'}
+                </Text>
+                <Text
+                  numberOfLines={2}
+                  style={{ color: colors.ink, fontSize: 15, fontWeight: '600', lineHeight: 21 }}
+                >
+                  {item.story?.title ?? 'Nội dung không còn công khai'}
+                </Text>
+                <Text
+                  numberOfLines={2}
+                  style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}
+                >
+                  {item.chapter
+                    ? `Chương ${item.chapter.chapterNumber} · ${item.chapter.title}`
+                    : 'Chương không còn khả dụng.'}
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Xóa dấu trang ${item.chapter?.title ?? item.id}`}
+                onPress={() => {
+                  setRemove(item);
+                  setError('');
+                }}
+                hitSlop={4}
+                style={{
+                  width: 44,
+                  height: 44,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginRight: -6,
+                  marginTop: -6,
+                }}
+              >
+                <Trash2 size={17} color={colors.muted} />
+              </Pressable>
+            </View>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 8,
+                borderTopWidth: 1,
+                borderTopColor: colors.border,
+                paddingTop: 10,
+              }}
             >
-              {!item.story
-                ? 'DẤU TRANG'
-                : item.story.type === 'COMIC'
-                  ? 'TRUYỆN TRANH'
-                  : 'TRUYỆN CHỮ'}
-            </Text>
-            <Text style={ui.heading}>{item.story?.title ?? 'Nội dung không còn công khai'}</Text>
-            <Text style={ui.body}>
-              {item.chapter
-                ? `Chương ${item.chapter.chapterNumber} · ${item.chapter.title}`
-                : 'Chương không còn khả dụng.'}
-            </Text>
-            {item.available && (
-              <Text style={ui.caption}>
-                {item.pageNumber !== null
-                  ? `Trang ảnh ${item.pageNumber}`
-                  : item.textOffset
-                    ? 'Đã lưu vị trí đoạn văn'
-                    : 'Đầu chương'}
+              <Text style={{ color: colors.muted, fontSize: 11, flexShrink: 1 }}>
+                {item.available
+                  ? item.pageNumber !== null
+                    ? `Trang ảnh ${item.pageNumber}`
+                    : item.textOffset
+                      ? 'Đã lưu vị trí đoạn văn'
+                      : 'Đầu chương'
+                  : 'Bạn vẫn có thể xóa dấu trang này'}
               </Text>
-            )}
-            <View style={{ flexDirection: 'row', gap: 10 }}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Đọc dấu trang ${item.chapter?.title ?? item.id}`}
@@ -153,43 +194,27 @@ function ActiveBookmarks() {
                     });
                 }}
                 style={{
-                  flex: 1,
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: 8,
-                  borderRadius: 14,
-                  backgroundColor: colors.primary,
-                  minHeight: 48,
+                  gap: 5,
+                  borderRadius: 22,
+                  backgroundColor: colors.primarySoft,
+                  minHeight: 44,
+                  paddingHorizontal: 13,
                   opacity: item.available ? 1 : 0.4,
                 }}
               >
-                <BookOpen color="white" size={18} />
-                <Text style={{ color: 'white', fontWeight: '600' }}>Đọc tiếp tại đây</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Xóa dấu trang ${item.chapter?.title ?? item.id}`}
-                onPress={() => {
-                  setRemove(item);
-                  setError('');
-                }}
-                style={{
-                  minWidth: 48,
-                  minHeight: 48,
-                  borderRadius: 14,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Trash2 size={18} color={colors.danger} />
+                <Play color={colors.primaryForeground} size={13} />
+                <Text style={{ color: colors.primaryForeground, fontSize: 12, fontWeight: '600' }}>
+                  Đọc tiếp
+                </Text>
               </Pressable>
             </View>
           </View>
         ))
       )}
+
       {query.hasNextPage && (
         <Action
           label={query.isFetchingNextPage ? 'Đang tải thêm…' : 'Tải thêm dấu trang'}
@@ -210,5 +235,37 @@ function ActiveBookmarks() {
         }}
       />
     </ScreenContainer>
+  );
+}
+
+function BookmarkHeader() {
+  const colors = useColors();
+  const router = useRouter();
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+      }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Về tài khoản"
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/profile'))}
+        style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+      >
+        <ArrowLeft size={22} color={colors.ink} />
+      </Pressable>
+      <Text
+        accessibilityRole="header"
+        style={{ color: colors.ink, fontSize: 18, fontWeight: '600' }}
+      >
+        Dấu trang
+      </Text>
+      <View style={{ width: 44 }} />
+    </View>
   );
 }

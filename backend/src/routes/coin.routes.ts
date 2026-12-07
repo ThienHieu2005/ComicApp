@@ -102,7 +102,7 @@ export function createCoinRouter(
     empty,
     (req, res, next) => {
       const kind = z
-        .enum(['READ_THREE', 'FAVORITE'])
+        .enum(['READ_THREE', 'FAVORITE', 'READ_TEN', 'BOOKMARK'])
         .safeParse(req.params.kind);
       if (!kind.success)
         throw new HttpError(400, 'INVALID_MISSION', 'Invalid mission');

@@ -1,19 +1,26 @@
+import { useMemo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { BookOpen, CircleAlert } from 'lucide-react-native';
-import { colors, radius, spacing, typography } from '../lib/theme';
+import { useColors, radius, spacing, typography } from '../lib/theme';
 export function LoadingState({ label = 'Đang chuẩn bị…' }: { label?: string }) {
+  const colors = useColors();
+  const styles = useStyles();
+
   return (
     <View accessible style={styles.box} accessibilityRole="progressbar" accessibilityLabel={label}>
-      <ActivityIndicator color={colors.primary} />
+      <ActivityIndicator color={colors.primaryForeground} />
       <Text style={styles.body}>{label}</Text>
     </View>
   );
 }
 export function EmptyState({ title, message }: { title: string; message: string }) {
+  const colors = useColors();
+  const styles = useStyles();
+
   return (
     <View style={styles.box}>
       <View style={styles.icon}>
-        <BookOpen size={26} color={colors.primary} />
+        <BookOpen size={26} color={colors.primaryForeground} />
       </View>
       <Text accessibilityRole="header" style={styles.title}>
         {title}
@@ -23,6 +30,9 @@ export function EmptyState({ title, message }: { title: string; message: string 
   );
 }
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
+
   return (
     <View style={styles.box}>
       <View
@@ -43,19 +53,26 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
     </View>
   );
 }
-const styles = StyleSheet.create({
-  box: {
-    backgroundColor: colors.surface,
-    padding: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    gap: 12,
-  },
-  icon: { backgroundColor: colors.primarySoft, borderRadius: 18, padding: 15 },
-  title: { ...typography.heading, fontSize: 17, color: colors.ink, textAlign: 'center' },
-  body: { ...typography.body, color: colors.muted, textAlign: 'center' },
-  retry: { padding: 12, minHeight: 48 },
-  retryText: { color: colors.primary, fontWeight: '700' },
-});
+const useStyles = () => {
+  const colors = useColors();
+  return useMemo(
+    () =>
+      StyleSheet.create({
+        box: {
+          backgroundColor: colors.surface,
+          padding: spacing.lg,
+          borderRadius: radius.md,
+          borderWidth: 1,
+          borderColor: colors.border,
+          alignItems: 'center',
+          gap: 12,
+        },
+        icon: { backgroundColor: colors.primarySoft, borderRadius: 18, padding: 15 },
+        title: { ...typography.heading, fontSize: 17, color: colors.ink, textAlign: 'center' },
+        body: { ...typography.body, color: colors.muted, textAlign: 'center' },
+        retry: { padding: 12, minHeight: 48 },
+        retryText: { color: colors.primaryForeground, fontWeight: '700' },
+      }),
+    [colors],
+  );
+};

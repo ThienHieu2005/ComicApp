@@ -38,7 +38,7 @@ async function fill(user: ReturnType<typeof userEvent.setup>) {
 }
 it('renders login with accessible fields, validation and a hidden password', async () => {
   const { user, api } = setup();
-  expect(screen.getByRole('heading', { name: 'Chào mừng trở lại' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Đăng nhập quản trị' })).toBeInTheDocument();
   expect(screen.getByLabelText('Mật khẩu', { exact: true })).toHaveAttribute('type', 'password');
   await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
   expect(await screen.findByText('Vui lòng nhập email hợp lệ.')).toBeInTheDocument();
@@ -46,20 +46,20 @@ it('renders login with accessible fields, validation and a hidden password', asy
 });
 it('redirects a guest away from the protected Dashboard', () => {
   setup('/dashboard');
-  expect(screen.getByRole('heading', { name: 'Chào mừng trở lại' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Đăng nhập quản trị' })).toBeInTheDocument();
 });
-it('logs in an ADMIN, renders real profile and leaves unfinished navigation disabled', async () => {
+it('logs in an ADMIN, renders profile and only available navigation', async () => {
   const { user, api } = setup();
   await fill(user);
   await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
   expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
   expect(screen.getByText(admin.email)).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Stories' })).toHaveAttribute('href', '/stories');
-  expect(screen.getByRole('link', { name: /^Chapters/ })).toHaveAttribute('href', '/stories');
+  expect(screen.queryByRole('link', { name: /^Chapters/ })).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Genres' })).toHaveAttribute('href', '/genres');
   expect(screen.getByRole('link', { name: 'Comments' })).toHaveAttribute('href', '/comments');
   expect(screen.getByRole('link', { name: 'Users' })).toHaveAttribute('href', '/users');
-  expect(screen.getByRole('button', { name: /^Settings/ })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: /^Settings/ })).not.toBeInTheDocument();
   expect(api.login).toHaveBeenCalledTimes(1);
   expect(localStorage.length).toBe(0);
   expect(sessionStorage.length).toBe(0);
@@ -101,7 +101,7 @@ it('logout returns to Login and removes cached account UI', async () => {
   });
   await screen.findByRole('heading', { name: 'Dashboard' });
   await user.click(screen.getByRole('button', { name: 'Đăng xuất' }));
-  expect(await screen.findByRole('heading', { name: 'Chào mừng trở lại' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Đăng nhập quản trị' })).toBeInTheDocument();
   expect(screen.queryByText(admin.email)).not.toBeInTheDocument();
 });
 it('expired refresh removes the protected UI and shows a re-login message', async () => {
@@ -114,7 +114,7 @@ it('expired refresh removes the protected UI and shows a re-login message', asyn
   await act(async () => {
     await session.refresh().catch(() => {});
   });
-  expect(await screen.findByRole('heading', { name: 'Chào mừng trở lại' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Đăng nhập quản trị' })).toBeInTheDocument();
   expect(screen.getByRole('status')).toHaveTextContent('đăng nhập lại');
 });
 it('never logs passwords or tokens during login/logout', async () => {
@@ -131,7 +131,7 @@ it('never logs passwords or tokens during login/logout', async () => {
     await session.logout();
   });
   await waitFor(() =>
-    expect(screen.getByRole('heading', { name: 'Chào mừng trở lại' })).toBeInTheDocument(),
+    expect(screen.getByRole('heading', { name: 'Đăng nhập quản trị' })).toBeInTheDocument(),
   );
   const logs = JSON.stringify(output.flatMap((fn) => fn.mock.calls));
   for (const secret of [input.password, initial.accessToken, initial.refreshToken])

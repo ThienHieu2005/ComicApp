@@ -16,3 +16,11 @@ export function createUploadRouter(service: UploadService = uploadService, auth:
   return router;
 }
 export default createUploadRouter();
+
+// Authenticated readers can upload only avatars; the admin routes remain ADMIN-only.
+export function createAvatarUploadRouter(service: UploadService = uploadService, auth: AuthService = authService, capacity?: UploadCapacity) {
+  const router = Router();
+  router.use((_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
+  router.post('/avatar', createAuthenticate(auth), createAuthRateLimit(10), createUploadController(service, capacity).avatar);
+  return router;
+}

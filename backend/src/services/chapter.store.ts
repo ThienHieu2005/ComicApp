@@ -1,5 +1,5 @@
 import { getPrismaClient } from '../config/prisma';
-import { Prisma } from '../generated/prisma/client';
+import { Prisma, type PrismaClient } from '../generated/prisma/client';
 import type { ChapterStore, ChapterTransaction } from '../types/chapter.types';
 
 import { canReadVip } from './vip-access';
@@ -52,6 +52,14 @@ function adapter(tx: Prisma.TransactionClient): ChapterTransaction {
       })) });
       return tx.chapter.update({ where: { id }, data: { updatedAt: updatedAt ?? new Date() }, select: full });
     },
+    async remove(id) {
+      await tx.bookmark.deleteMany({ where: { chapterId: id } });
+      await tx.readingHistory.deleteMany({ where: { chapterId: id } });
+      await tx.readingProgress.deleteMany({ where: { chapterId: id } });
+      await tx.chapterPage.deleteMany({ where: { chapterId: id } });
+      await tx.chapter.delete({ where: { id } });
+      // ChapterUnlock cascades; CoinTransaction and Cloudinary resources are retained.
+    },
     async touchStory(id) {
       // Parent-row update makes concurrent Serializable snapshots retry, including
       // Story type edits that inspect the chapter count.
@@ -59,10 +67,13 @@ function adapter(tx: Prisma.TransactionClient): ChapterTransaction {
     },
   };
 }
-export const prismaChapterStore: ChapterStore = {
+export function createPrismaChapterStore(client: () => PrismaClient = getPrismaClient): ChapterStore { return {
   transaction(work, mode) {
-    return getPrismaClient().$transaction((tx) => work(adapter(tx)), {
+    return client().$transaction((tx) => work(adapter(tx)), {
       isolationLevel: mode === 'write' ? Prisma.TransactionIsolationLevel.Serializable : Prisma.TransactionIsolationLevel.RepeatableRead,
     });
   },
 };
+
+}
+export const prismaChapterStore = createPrismaChapterStore();

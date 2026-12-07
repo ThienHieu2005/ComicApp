@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { api } from '../../services/runtime';
 import { ApiError } from '../../lib/errors';
 const nonnegative = z.number().int().min(0),
-  kind = z.enum(['READ_THREE', 'FAVORITE']);
+  kind = z.enum(['READ_THREE', 'FAVORITE', 'READ_TEN', 'BOOKMARK']);
 const pagination = z.object({
   page: nonnegative,
   limit: nonnegative,
@@ -15,7 +15,7 @@ const wallet = z.object({
   transactions: z.array(
     z.object({
       id: z.uuid(),
-      kind: z.enum(['CHECK_IN', 'READ_THREE', 'FAVORITE', 'UNLOCK']),
+      kind: z.enum(['CHECK_IN', 'READ_THREE', 'FAVORITE', 'READ_TEN', 'BOOKMARK', 'UNLOCK']),
       amount: z.number().int(),
       balanceAfter: nonnegative,
       description: z.string(),
@@ -65,7 +65,10 @@ export function createCoinsApi(client: AxiosInstance) {
     async tasks(signal?: AbortSignal) {
       return data(tasks, (await client.get('/me/coins/tasks', { signal })).data);
     },
-    async claim(mission: 'CHECK_IN' | 'READ_THREE' | 'FAVORITE', signal?: AbortSignal) {
+    async claim(
+      mission: 'CHECK_IN' | 'READ_THREE' | 'FAVORITE' | 'READ_TEN' | 'BOOKMARK',
+      signal?: AbortSignal,
+    ) {
       const path =
         mission === 'CHECK_IN'
           ? '/me/coins/check-in'

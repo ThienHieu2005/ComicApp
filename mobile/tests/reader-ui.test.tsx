@@ -122,7 +122,7 @@ test('Reader marks the current NOVEL paragraph and prevents duplicate taps witho
   fireEvent(scroll, 'scrollBeginDrag');
   fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { y: 1010 } } });
   fireEvent.press(screen.getByRole('button', { name: 'Đánh dấu chương' }));
-  const pendingButton = screen.getByRole('button', { name: 'Đang lưu dấu trang…' });
+  const pendingButton = await screen.findByRole('button', { name: 'Đang lưu dấu trang…' });
   fireEvent.press(pendingButton);
   await waitFor(() => expect(marks.add).toHaveBeenCalledTimes(1));
   expect(marks.add).toHaveBeenCalledWith(
@@ -246,8 +246,8 @@ test('chapter navigation waits for the previous progress commit and prevents dup
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Chương sau' })).not.toBeDisabled(),
   );
-  fireEvent.press(screen.getByText('Chương sau'));
-  fireEvent.press(screen.getByText('Chương sau'));
+  fireEvent.press(screen.getByLabelText('Chương sau'));
+  fireEvent.press(screen.getByLabelText('Chương sau'));
   await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
   expect(screen).toHavePathname(`/reader/${chapter.id}`);
   expect(api.chapter.mock.calls.some(([id]) => id === later.id)).toBe(false);
@@ -292,30 +292,30 @@ test('font size, line spacing and all three themes are applied to native Text', 
   open();
   const content = novelChapter.type === 'NOVEL' ? novelChapter.content : '';
   await screen.findByText(content);
-  fireEvent.press(screen.getByText('Tùy chỉnh đọc'));
+  fireEvent.press(screen.getByLabelText('Tùy chỉnh đọc'));
   fireEvent.press(screen.getByRole('button', { name: 'Tăng cỡ chữ' }));
   fireEvent.press(screen.getByText('Dòng 2.1'));
   fireEvent.press(screen.getByText('Nền sepia'));
-  fireEvent.press(screen.getByText('Đóng tùy chỉnh'));
+  fireEvent.press(screen.getByLabelText('Đóng tùy chỉnh'));
   expect(screen.getByText(content)).toHaveStyle({
     fontSize: 22,
     lineHeight: 46,
     color: readerThemes.sepia.text,
   });
-  fireEvent.press(screen.getByText('Tùy chỉnh đọc'));
+  fireEvent.press(screen.getByLabelText('Tùy chỉnh đọc'));
   fireEvent.press(screen.getByText('Nền tối'));
-  fireEvent.press(screen.getByText('Đóng tùy chỉnh'));
+  fireEvent.press(screen.getByLabelText('Đóng tùy chỉnh'));
   expect(screen.getByText(content)).toHaveStyle({ color: readerThemes.dark.text });
-  fireEvent.press(screen.getByText('Tùy chỉnh đọc'));
+  fireEvent.press(screen.getByLabelText('Tùy chỉnh đọc'));
   fireEvent.press(screen.getByText('Nền sáng'));
-  fireEvent.press(screen.getByText('Đóng tùy chỉnh'));
+  fireEvent.press(screen.getByLabelText('Đóng tùy chỉnh'));
   expect(screen.getByText(content)).toHaveStyle({ color: readerThemes.light.text });
 });
 test('NOVEL font selection applies local font, persists, and reset restores defaults without private writes', async () => {
   open();
   const content = novelChapter.type === 'NOVEL' ? novelChapter.content : '';
   await screen.findByText(content);
-  fireEvent.press(screen.getByText('Tùy chỉnh đọc'));
+  fireEvent.press(screen.getByLabelText('Tùy chỉnh đọc'));
   fireEvent.press(screen.getByRole('button', { name: 'Có chân' }));
   expect(screen.getByText(content)).toHaveStyle({ fontFamily: readerFontFamily('serif') });
   expect(screen.getByRole('button', { name: 'Có chân' })).toBeSelected();
@@ -343,7 +343,7 @@ test('saved NOVEL settings hydrate before text mounts, without restoring with th
   await act(async () => {
     readerSettings.store.setState({
       hydrated: true,
-      preferences: { font: 'serif', fontSize: 28, lineSpacing: 2.1, theme: 'dark' },
+      preferences: { font: 'serif', fontSize: 28, lineSpacing: 2.1, theme: 'dark', mode: 'scroll' },
     });
     hydration.resolve();
   });
@@ -401,11 +401,11 @@ test('font relayout keeps UTF-16 anchor and ignores late programmatic scroll unt
 test('reader tools can be hidden and shown without unmounting the text', async () => {
   open();
   await screen.findByText(chapter.title);
-  fireEvent.press(screen.getByText('Ẩn công cụ'));
-  expect(screen.queryByText('Tùy chỉnh đọc')).toBeNull();
+  fireEvent.press(screen.getByLabelText('Ẩn công cụ'));
+  expect(screen.queryByLabelText('Tùy chỉnh đọc')).toBeNull();
   expect(screen.getByText(chapter.title)).toBeVisible();
-  fireEvent.press(screen.getByText('Hiện công cụ'));
-  expect(screen.getByText('Tùy chỉnh đọc')).toBeVisible();
+  fireEvent.press(screen.getByLabelText('Hiện công cụ'));
+  expect(screen.getByLabelText('Tùy chỉnh đọc')).toBeVisible();
 });
 test('published chapter directory follows pagination and navigates chapter gaps', async () => {
   const later = {
@@ -425,14 +425,14 @@ test('published chapter directory follows pagination and navigates chapter gaps'
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Chương sau' })).not.toBeDisabled(),
   );
-  fireEvent.press(screen.getByText('Danh sách chương'));
+  fireEvent.press(screen.getByLabelText('Danh sách chương'));
   expect(await screen.findByText('Chương 3 · Khởi đầu · Đang đọc')).toBeVisible();
   expect(screen.getByText('Chương 8 · Chương tám')).toBeVisible();
   fireEvent.press(screen.getByText('Đóng danh sách chương'));
-  fireEvent.press(screen.getByText('Chương sau'));
+  fireEvent.press(screen.getByLabelText('Chương sau'));
   await waitFor(() => expect(screen).toHavePathname(`/reader/${later.id}`));
   expect(await screen.findByText(later.title)).toBeVisible();
-  fireEvent.press(screen.getByText('Chương trước'));
+  fireEvent.press(screen.getByLabelText('Chương trước'));
   await waitFor(() => expect(screen).toHavePathname(`/reader/${chapter.id}`));
 });
 test('404 and network failures are safe and retryable', async () => {
@@ -459,8 +459,8 @@ test.each(['USER', 'ADMIN'] as const)(
     await screen.findByText(chapter.title);
     expect(api.progress).toHaveBeenCalledWith(novel.id, expect.anything());
     expect(api.history).toHaveBeenCalledTimes(1);
-    fireEvent.press(screen.getByText('Ẩn công cụ'));
-    fireEvent.press(screen.getByText('Hiện công cụ'));
+    fireEvent.press(screen.getByLabelText('Ẩn công cụ'));
+    fireEvent.press(screen.getByLabelText('Hiện công cụ'));
     expect(api.history).toHaveBeenCalledTimes(1);
     expect(api.save).not.toHaveBeenCalled();
   },
@@ -559,7 +559,7 @@ test('COMIC settings switch modes and persist without exposing NOVEL controls or
   fireEvent(await screen.findByTestId('comic-viewport'), 'layout', {
     nativeEvent: { layout: { width: 300, height: 600 } },
   });
-  fireEvent.press(screen.getByText('Tùy chỉnh đọc'));
+  fireEvent.press(screen.getByLabelText('Tùy chỉnh đọc'));
   expect(screen.getByRole('button', { name: 'Cuộn dọc' })).toBeSelected();
   expect(screen.queryByRole('button', { name: 'Có chân' })).toBeNull();
   fireEvent.press(screen.getByRole('button', { name: 'Từng trang' }));
@@ -570,7 +570,7 @@ test('COMIC settings switch modes and persist without exposing NOVEL controls or
   );
   fireEvent.press(screen.getByRole('button', { name: 'Đóng tùy chỉnh' }));
   expect(screen.getByTestId('comic-paged')).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Trang sau' })).toBeVisible();
+  expect(screen.getByTestId('comic-paged-list')).toBeVisible();
   expect(api.save).not.toHaveBeenCalled();
   expect(api.history).not.toHaveBeenCalled();
 });
@@ -590,7 +590,10 @@ test('paged COMIC saves a real page change with the existing progress version an
   });
   expect(await screen.findByLabelText('Trang 3')).toBeVisible();
   expect(api.save).not.toHaveBeenCalled();
-  fireEvent.press(screen.getByRole('button', { name: 'Trang sau' }));
+  fireEvent(screen.getByTestId('comic-paged-list'), 'scrollBeginDrag');
+  fireEvent(screen.getByTestId('comic-paged-list'), 'momentumScrollEnd', {
+    nativeEvent: { contentOffset: { x: 600 } },
+  });
   await act(async () => jest.advanceTimersByTimeAsync(1500));
   expect(api.save).toHaveBeenCalledTimes(1);
   expect(api.save).toHaveBeenCalledWith(

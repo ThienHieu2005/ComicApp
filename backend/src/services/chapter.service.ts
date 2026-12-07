@@ -129,6 +129,15 @@ export function createChapterService(store: ChapterStore = prismaChapterStore) {
         return adminResult(updated);
       });
     },
+    remove(actorId: string, id: string, expectedUpdatedAt: string) {
+      return write(actorId, async (tx) => {
+        const { story, chapter } = await lockedChapter(tx, id);
+        assertVersion(chapter, expectedUpdatedAt);
+        await tx.remove(id);
+        await tx.touchStory(story.id);
+        return { id, storyId: story.id, deleted: true };
+      });
+    },
     publish(actorId: string, id: string, expectedUpdatedAt?: string) {
       return write(actorId, async (tx) => {
         const { story, chapter } = await lockedChapter(tx, id);

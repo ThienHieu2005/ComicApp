@@ -35,7 +35,7 @@ export function UsersPage() {
     <div className="stories-page">
       <div className="page-title-row">
         <div>
-          <span className="eyebrow">CỘNG ĐỒNG WEBNOVEL</span>
+          <span className="eyebrow">CỘNG ĐỒNG COMICAPP</span>
           <h1>Quản lý người dùng</h1>
           <p>Tìm tài khoản USER và kiểm soát quyền truy cập an toàn.</p>
         </div>

@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import { renderRouter, screen, fireEvent, waitFor } from 'expo-router/testing-library';
 import { act } from '@testing-library/react-native';
 import { FlatList, Text } from 'react-native';
-import Rankings from '../src/app/rankings';
+import Rankings from '../src/app/(tabs)/rankings';
 import { rankingsApi } from '../src/features/rankings/api';
 import { rankedNovel, rankedComic, rankingResult } from './rankings-fixtures';
 import { ApiError } from '../src/lib/errors';
@@ -46,6 +46,8 @@ test('guest sees ranks, covers, both story types and read metrics', async () => 
   expect(screen.getByLabelText(`Ảnh bìa ${rankedNovel.title}`)).toBeVisible();
   expect(screen.getByRole('button', { name: `Hạng 2: ${rankedComic.title}` })).toBeVisible();
   expect(screen.getByText('30 lượt đọc ghi nhận')).toBeVisible();
+  expect(screen.queryByText(/Không tính khách/)).toBeNull();
+  fireEvent.press(screen.getByLabelText('Cách tính xếp hạng'));
   expect(screen.getByText(/Không tính khách/)).toBeVisible();
   expect(api.list).toHaveBeenCalledWith('reads', '', 1, expect.anything());
 });
@@ -120,11 +122,9 @@ test('load-more preserves absolute ranks and filter changes restart at page one'
   );
   expect(screen.queryByRole('button', { name: `Hạng 21: ${rankedComic.title}` })).toBeNull();
 });
-test('pull to refresh reloads the active board and back navigation works', async () => {
+test('pull to refresh reloads the active board', async () => {
   open();
   await screen.findByText(rankedNovel.title);
   fireEvent(screen.UNSAFE_getByType(FlatList), 'refresh');
   await waitFor(() => expect(api.list.mock.calls.length).toBeGreaterThan(1));
-  fireEvent.press(screen.getByLabelText('Quay lại'));
-  await waitFor(() => expect(screen).toHavePathname('/'));
 });
